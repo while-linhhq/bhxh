@@ -1,0 +1,4 @@
+# Ghi chú bootstrap — conda cho server/ai-server
+CONDA_ENV_NAME=bhxh-camera-ai
+CONDA_PYTHON_VERSION=3.12
+# Cài đặt: conda activate bhxh-camera-ai && pip install -r requirements.txt

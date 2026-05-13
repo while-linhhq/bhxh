@@ -1,0 +1,91 @@
+# Chỉ infrastructure (Postgres, Redis, MinIO, Qdrant).
+# app-server và ai-server chạy local / systemd / CI — không build trong Compose.
+# Frontend: `pnpm dev` (Vite).
+#
+# Dữ liệu bind-mount vào ./docker-data/<service> trên host (thư mục trong repo).
+#
+# MinIO buckets (minio-init):
+#   face-enrollment   — vĩnh viễn (xóa khi off-board): ảnh gốc + crop để nhúng lại
+#   face-training     — vĩnh viễn: audit enroll + ảnh recognition cho retrain
+#   model-registry    — artifact model / weights
+#   snapshots         — TTL (lifecycle): ảnh hiện trường ngắn hạn
+
+services:
+  # Database quan hệ duy nhất: User (auth), Employee, Camera, Attendance, SubjectVisit, Stranger (Prisma).
+  # Không tách DB "config" riêng — cấu hình qua .env; có thể thêm bảng settings sau nếu cần UI config.
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: attendance
+    ports:
+      # Mặc định 5433 — cổng 5432 trên host thường đã bị PostgreSQL/local chiếm (tránh lỗi "port already allocated").
+      # Override: POSTGRES_PUBLISH_PORT=5432 docker compose up -d
+      - '${POSTGRES_PUBLISH_PORT:-5433}:5432'
+    volumes:
+      - ./docker-data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d attendance']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    ports:
+      - '6379:6379'
+    volumes:
+      - ./docker-data/redis:/data
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - ./docker-data/minio:/data
+    restart: unless-stopped
+
+  # Phải trùng user/secret với service `minio` phía trên.
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_started
+    environment:
+      MC_USER: minioadmin
+      MC_SECRET: minioadmin
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        set -eu
+        echo 'Waiting for MinIO API...'
+        i=0
+        until mc alias set local http://minio:9000 $$MC_USER $$MC_SECRET 2>/dev/null; do
+          i=$$((i + 1))
+          if [ "$$i" -gt 90 ]; then echo 'MinIO not reachable'; exit 1; fi
+          sleep 1
+        done
+        mc mb --ignore-existing local/snapshots
+        mc mb --ignore-existing local/face-enrollment
+        mc mb --ignore-existing local/face-training
+        mc mb --ignore-existing local/model-registry
+        echo 'MinIO buckets ready: snapshots, face-enrollment, face-training, model-registry.'
+    restart: 'no'
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - '6333:6333'
+    volumes:
+      - ./docker-data/qdrant:/qdrant/storage
+    restart: unless-stopped

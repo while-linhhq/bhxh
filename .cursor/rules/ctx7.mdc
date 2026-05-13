@@ -1,0 +1,12 @@
+---
+description: >
+  Always fetch up-to-date library/framework docs via Context7 MCP (resolve-library-id then
+  query-docs) when the user asks about external APIs, SDKs, CLIs, or config — not for pure
+  refactors or business-logic debugging. Trigger: docs, how to configure, breaking change, example
+  for library X.
+alwaysApply: true
+---
+IMPORTANT: 
+- Always use Context7 MCP when I ask about library documentation,
+API references, or need code examples from external packages.
+- Think like a senior engineer, use the best possible coding patterns, and consider edge cases for maintainability.

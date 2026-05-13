@@ -1,0 +1,93 @@
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-primary: 27 58 92;
+    --color-accent: 196 163 90;
+    --sidebar-width: 240px;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    @apply bg-neutral-50 text-neutral-900 font-sans text-sm antialiased;
+  }
+
+  h1 { @apply text-2xl font-bold text-primary-700; }
+  h2 { @apply text-xl font-semibold text-primary-700; }
+  h3 { @apply text-lg font-semibold text-neutral-800; }
+}
+
+@layer components {
+  /* Page title bar — formal header strip */
+  .page-header {
+    @apply border-b border-neutral-200 bg-white px-6 py-4 mb-6;
+  }
+
+  .page-title {
+    @apply text-xl font-bold text-primary-700 uppercase tracking-wide;
+  }
+
+  /* Government-style card */
+  .card {
+    @apply bg-white border border-neutral-200 rounded shadow-card;
+  }
+
+  /* Status badges */
+  .badge-present { @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-success-500/10 text-success-600; }
+  .badge-late    { @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-warning-500/10 text-warning-500; }
+  .badge-absent  { @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-danger-500/10 text-danger-600; }
+  .badge-stranger { @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-accent-500/15 text-accent-600; }
+  .badge-enrolled { @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary-100 text-primary-700; }
+  .badge-pending  { @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-neutral-100 text-neutral-600; }
+
+  /* Table */
+  .data-table { @apply w-full border-collapse; }
+  .data-table thead tr { @apply bg-primary-700 text-white; }
+  .data-table thead th { @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider; }
+  .data-table tbody tr { @apply border-b border-neutral-100 hover:bg-neutral-50 transition-colors; }
+  .data-table tbody td { @apply px-4 py-3 text-sm text-neutral-700; }
+  .data-table tbody tr:nth-child(even) { @apply bg-neutral-50/50; }
+
+  /* Form controls */
+  .form-label { @apply block text-xs font-semibold text-neutral-700 uppercase tracking-wider mb-1; }
+  .form-input  { @apply w-full rounded border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent; }
+  .form-select { @apply form-input bg-white; }
+
+  /* Buttons */
+  .btn-primary { @apply inline-flex items-center gap-2 rounded bg-primary-700 px-4 py-2 text-sm font-medium text-white hover:bg-primary-600 active:bg-primary-800 transition-colors disabled:opacity-50; }
+  .btn-secondary { @apply inline-flex items-center gap-2 rounded border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 transition-colors; }
+  .btn-danger { @apply inline-flex items-center gap-2 rounded bg-danger-500 px-4 py-2 text-sm font-medium text-white hover:bg-danger-600 transition-colors; }
+  .btn-accent { @apply inline-flex items-center gap-2 rounded bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 transition-colors; }
+  .btn-sm { @apply px-3 py-1.5 text-xs; }
+  .btn-icon { @apply p-2 rounded hover:bg-neutral-100 transition-colors text-neutral-600; }
+
+  /* Sidebar */
+  .sidebar-link {
+    @apply flex items-center gap-3 px-4 py-2.5 rounded text-sm font-medium text-neutral-100 hover:bg-primary-600 transition-colors;
+  }
+  .sidebar-link.active {
+    @apply bg-accent-500 text-white;
+  }
+
+  /* Stat card */
+  .stat-card {
+    @apply card p-5 flex items-center gap-4;
+  }
+  .stat-icon {
+    @apply w-12 h-12 rounded-lg flex items-center justify-center text-2xl flex-shrink-0;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: theme('colors.neutral.300') transparent;
+  }
+}

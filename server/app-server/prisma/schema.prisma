@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Employee {
+  id               String    @id
+  fullName         String    @map("full_name")
+  department       String?
+  position         String?
+  enrolledAt       DateTime? @map("enrolled_at")
+  isActive         Boolean   @default(true) @map("is_active")
+  enrollmentStatus String    @default("pending") @map("enrollment_status")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  attendanceRecords AttendanceRecord[]
+
+  @@map("employees")
+}
+
+model Camera {
+  id        String   @id
+  name      String
+  location  String?
+  rtspUrl   String   @map("rtsp_url")
+  isActive  Boolean  @default(true) @map("is_active")
+  zone      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("cameras")
+}
+
+model SubjectVisit {
+  id              String    @id @default(uuid())
+  globalTrackId   String    @map("global_track_id")
+  identityType    String    @map("identity_type")
+  identityId      String?   @map("identity_id")
+  cameraId        String?   @map("camera_id")
+  enteredAt       DateTime  @map("entered_at")
+  exitedAt        DateTime? @map("exited_at")
+  snapshotPath    String?   @map("snapshot_path")
+  cameFromCamera  String?   @map("came_from_camera")
+  nextCamera      String?   @map("next_camera")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([globalTrackId, enteredAt])
+  @@index([identityId, enteredAt])
+  @@index([cameraId, enteredAt])
+  @@map("subject_visits")
+}
+
+model AttendanceRecord {
+  id                   String    @id @default(uuid())
+  employeeId           String    @map("employee_id")
+  workDate             DateTime  @map("work_date") @db.Date
+  firstSeenAt          DateTime? @map("first_seen_at")
+  lastSeenAt           DateTime? @map("last_seen_at")
+  firstCamera          String?   @map("first_camera")
+  lastCamera           String?   @map("last_camera")
+  totalDurationSeconds Int?      @map("total_duration_seconds")
+  status               String    @default("present")
+  createdAt            DateTime  @default(now()) @map("created_at")
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, workDate])
+  @@index([workDate])
+  @@map("attendance_records")
+}
+
+model Stranger {
+  id           String   @id
+  firstSeenAt  DateTime @map("first_seen_at")
+  firstCamera  String?  @map("first_camera")
+  isResolved   Boolean  @default(false) @map("is_resolved")
+  note         String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("strangers")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  role         String   @default("viewer")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("users")
+}
