@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Modal } from '@/components/ui/modal';
 import type { Employee } from '../types/employee.types';
 import * as api from '../services/employees-api';
+import { fetchPublicSettings } from '@/features/settings';
 
 const createSchema = z.object({
   id: z.string().regex(/^[A-Z0-9]{3,16}$/),
@@ -123,6 +124,15 @@ function EnrollModal({ employeeId, onClose }: { employeeId: string | null; onClo
   const [files, setFiles] = useState<FileList | null>(null);
   const [message, setMessage] = useState('');
 
+  const { data: pub } = useQuery({
+    queryKey: ['settings', 'public'],
+    queryFn: fetchPublicSettings,
+    staleTime: 60_000,
+  });
+
+  const minImages = pub?.enrollmentMinImages ?? 5;
+  const minEmb = pub?.enrollmentMinEmbeddings ?? 3;
+
   const mutation = useMutation({
     mutationFn: ({ id, files }: { id: string; files: FileList }) => api.enrollEmployee(id, files),
     onSuccess: (result) => {
@@ -138,7 +148,8 @@ function EnrollModal({ employeeId, onClose }: { employeeId: string | null; onClo
     <Modal isOpen={true} onClose={onClose} title="Đăng ký khuôn mặt">
       <div className="space-y-4">
         <p className="text-sm text-neutral-600">
-          Tải lên tối thiểu <strong>5 ảnh</strong> rõ ràng, đa góc độ, đa ánh sáng để đảm bảo độ chính xác.
+          Tải lên tối thiểu <strong>{minImages} ảnh</strong> (theo cấu hình hệ thống). Sau xử lý cần ít nhất{' '}
+          <strong>{minEmb}</strong> ảnh đạt chất lượng embedding — nên dùng ảnh rõ, đa góc, đa ánh sáng.
         </p>
         <div>
           <label className="form-label">Chọn ảnh khuôn mặt</label>
@@ -149,7 +160,9 @@ function EnrollModal({ employeeId, onClose }: { employeeId: string | null; onClo
           <button className="btn-secondary flex-1" onClick={onClose}>Đóng</button>
           <button
             className="btn-primary flex-1 justify-center"
-            disabled={!files || mutation.isPending}
+            disabled={
+              !files || files.length < minImages || mutation.isPending
+            }
             onClick={() => files && mutation.mutate({ id: employeeId, files })}
           >
             {mutation.isPending ? 'Đang xử lý…' : 'Đăng ký'}

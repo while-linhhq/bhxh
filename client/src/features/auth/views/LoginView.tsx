@@ -1,4 +1,5 @@
 import type { FC } from 'react';
+import axios from 'axios';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -26,8 +27,13 @@ export const LoginView: FC = () => {
       const result = await login(data);
       setAuth(result.user, result.accessToken, result.refreshToken);
       navigate(PATHS.dashboard);
-    } catch {
-      setError('root', { message: 'Tên đăng nhập hoặc mật khẩu không đúng' });
+    } catch (err) {
+      let message = 'Tên đăng nhập hoặc mật khẩu không đúng';
+      if (axios.isAxiosError(err) && !err.response) {
+        message =
+          'Không kết nối được máy chủ (API hoặc CORS). Kiểm tra app-server đang chạy và CORS_ORIGIN / cài đặt CORS.';
+      }
+      setError('root', { message });
     }
   };
 

@@ -15,6 +15,12 @@ router.post('/', authorize('admin', 'manager'), employeesController.create);
 router.put('/:id', authorize('admin', 'manager'), employeesController.update);
 router.delete('/:id', authorize('admin'), employeesController.remove);
 router.post('/:id/enroll', authorize('admin', 'manager'), upload.array('files', 20), employeesController.enroll);
+router.post(
+  '/:id/verify-enrollment',
+  authorize('admin', 'manager'),
+  upload.array('files', 20),
+  employeesController.verifyEnrollment,
+);
 router.delete('/:id/enrollment', authorize('admin'), employeesController.removeEnrollment);
 
 export default router;

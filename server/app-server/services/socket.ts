@@ -2,14 +2,20 @@ import type { Server as HttpServer } from 'http';
 
 import { Server as SocketServer } from 'socket.io';
 
-import { env } from '../config/env.js';
+import { getSettingsSnapshot } from './settings-cache.js';
 
 let io: SocketServer;
 
 export function initSocket(server: HttpServer): SocketServer {
   io = new SocketServer(server, {
     cors: {
-      origin: env.corsOrigin,
+      origin: (requestOrigin, callback) => {
+        if (!requestOrigin) {
+          callback(null, true);
+          return;
+        }
+        callback(null, getSettingsSnapshot().corsOrigins.includes(requestOrigin));
+      },
       methods: ['GET', 'POST'],
     },
   });

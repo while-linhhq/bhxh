@@ -9,7 +9,6 @@ from qdrant_client.models import (
     Filter,
     FieldCondition,
     MatchValue,
-    ScoredPoint,
 )
 
 from app.core.config import settings
@@ -58,17 +57,55 @@ def upsert(identity_id: str, vector: list[float]) -> None:
 def search(vector: list[float], top_k: int = 1) -> Optional[tuple[str, float]]:
     """Return (identity_id, score) of best match, or None if no match above threshold."""
     client = get_qdrant()
-    results: list[ScoredPoint] = client.search(
+    res = client.query_points(
         collection_name=settings.qdrant_collection,
-        query_vector=vector,
+        query=vector,
         limit=top_k,
         with_payload=True,
     )
+    results = list(res.points)
     if not results:
         return None
     best = results[0]
     identity_id = best.payload.get('identity_id', '') if best.payload else ''
     return identity_id, float(best.score)
+
+
+def search_top_k(vector: list[float], top_k: int = 5) -> list[tuple[str, float]]:
+    """Qdrant pipeline: ranked identities by similarity to query embedding."""
+    client = get_qdrant()
+    res = client.query_points(
+        collection_name=settings.qdrant_collection,
+        query=vector,
+        limit=top_k,
+        with_payload=True,
+    )
+    results = list(res.points)
+    out: list[tuple[str, float]] = []
+    for sp in results:
+        iid = sp.payload.get('identity_id', '') if sp.payload else ''
+        out.append((iid, float(sp.score)))
+    return out
+
+
+def get_enrolled_vector(identity_id: str) -> Optional[list[float]]:
+    """Vector currently stored for employee (same point id scheme as upsert)."""
+    client = get_qdrant()
+    pid = abs(hash(identity_id)) % (2**63)
+    pts = client.retrieve(
+        collection_name=settings.qdrant_collection,
+        ids=[pid],
+        with_vectors=True,
+    )
+    if not pts:
+        return None
+    vec = pts[0].vector
+    if vec is None:
+        return None
+    if isinstance(vec, dict):
+        # named vectors — unlikely for our collection
+        return None
+    return [float(x) for x in vec]
 
 
 def delete(identity_id: str) -> None:

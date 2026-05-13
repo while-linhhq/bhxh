@@ -1,0 +1,202 @@
+import { AI_SETTINGS_DEFAULTS } from '../config/ai-settings-defaults.js';
+import { SETTING_KEYS } from '../config/settings-keys.js';
+import type { SettingKey } from '../config/settings-keys.js';
+import { env, parseCorsOrigins } from '../config/env.js';
+import { AppError } from '../utils/app-error.js';
+import { db } from './db.js';
+
+export type { SettingKey } from '../config/settings-keys.js';
+
+export interface SettingsSnapshot {
+  appTitle: string;
+  corsOrigins: readonly string[];
+  aiServiceUrl: string;
+  jwtAccessExpires: string;
+  jwtRefreshExpires: string;
+  minioEndpoint: string;
+  minioBucketSnapshots: string;
+  minioBucketEnrollment: string;
+  minioBucketFaceTraining: string;
+  minioBucketModels: string;
+  enrollmentMinImages: number;
+  enrollmentMinEmbeddings: number;
+  numInferenceWorkers: number;
+  bodyTrackFps: number;
+  faceRecogFps: number;
+  reidTimeoutSeconds: number;
+  reidSimilarityThreshold: number;
+  faceMatchThreshold: number;
+  faceConfirmThreshold: number;
+  faceConfirmMinVotes: number;
+}
+
+function defaultsFromEnv(): Omit<SettingsSnapshot, 'corsOrigins'> & { corsOriginRaw: string } {
+  const a = AI_SETTINGS_DEFAULTS;
+  return {
+    appTitle: 'Hệ thống Chấm Công BHXH',
+    corsOriginRaw: process.env.CORS_ORIGIN ?? '',
+    aiServiceUrl: env.aiServiceUrl,
+    jwtAccessExpires: env.jwt.expiresIn,
+    jwtRefreshExpires: env.jwt.refreshExpiresIn,
+    minioEndpoint: env.minio.endpoint,
+    minioBucketSnapshots: env.minio.bucketSnapshots,
+    minioBucketEnrollment: env.minio.bucketEnrollment,
+    minioBucketFaceTraining: env.minio.bucketFaceTraining,
+    minioBucketModels: env.minio.bucketModels,
+    enrollmentMinImages: a.enrollmentMinImages,
+    enrollmentMinEmbeddings: a.enrollmentMinEmbeddings,
+    numInferenceWorkers: a.numInferenceWorkers,
+    bodyTrackFps: a.bodyTrackFps,
+    faceRecogFps: a.faceRecogFps,
+    reidTimeoutSeconds: a.reidTimeoutSeconds,
+    reidSimilarityThreshold: a.reidSimilarityThreshold,
+    faceMatchThreshold: a.faceMatchThreshold,
+    faceConfirmThreshold: a.faceConfirmThreshold,
+    faceConfirmMinVotes: a.faceConfirmMinVotes,
+  };
+}
+
+function parseIntBounded(raw: string | undefined, fallback: number, min: number, max: number): number {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const n = Number.parseInt(raw.trim(), 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function parseFloatBounded(raw: string | undefined, fallback: number, min: number, max: number): number {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const n = Number.parseFloat(raw.trim());
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function resolveCorsList(corsOriginRaw: string): readonly string[] {
+  const raw = corsOriginRaw.trim();
+  const primary = raw ? parseCorsOrigins(corsOriginRaw, env.nodeEnv) : env.corsOrigins;
+  if (env.nodeEnv === 'production') {
+    return primary;
+  }
+  return [...new Set([...primary, ...env.corsOrigins])];
+}
+
+function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFromEnv>): Pick<
+  SettingsSnapshot,
+  | 'enrollmentMinImages'
+  | 'enrollmentMinEmbeddings'
+  | 'numInferenceWorkers'
+  | 'bodyTrackFps'
+  | 'faceRecogFps'
+  | 'reidTimeoutSeconds'
+  | 'reidSimilarityThreshold'
+  | 'faceMatchThreshold'
+  | 'faceConfirmThreshold'
+  | 'faceConfirmMinVotes'
+> {
+  const a = AI_SETTINGS_DEFAULTS;
+  return {
+    enrollmentMinImages: parseIntBounded(map.get('enrollment_min_images'), d.enrollmentMinImages, 1, 30),
+    enrollmentMinEmbeddings: parseIntBounded(
+      map.get('enrollment_min_embeddings'),
+      d.enrollmentMinEmbeddings,
+      1,
+      30,
+    ),
+    numInferenceWorkers: parseIntBounded(map.get('num_inference_workers'), d.numInferenceWorkers, 1, 32),
+    bodyTrackFps: parseIntBounded(map.get('body_track_fps'), d.bodyTrackFps, 1, 120),
+    faceRecogFps: parseIntBounded(map.get('face_recog_fps'), d.faceRecogFps, 1, 60),
+    reidTimeoutSeconds: parseIntBounded(map.get('reid_timeout_seconds'), d.reidTimeoutSeconds, 1, 600),
+    reidSimilarityThreshold: parseFloatBounded(
+      map.get('reid_similarity_threshold'),
+      d.reidSimilarityThreshold,
+      0,
+      1,
+    ),
+    faceMatchThreshold: parseFloatBounded(map.get('face_match_threshold'), d.faceMatchThreshold, 0, 1),
+    faceConfirmThreshold: parseFloatBounded(
+      map.get('face_confirm_threshold'),
+      d.faceConfirmThreshold,
+      0,
+      1,
+    ),
+    faceConfirmMinVotes: parseIntBounded(map.get('face_confirm_min_votes'), d.faceConfirmMinVotes, 1, 50),
+  };
+}
+
+export function validateSettingsMapOrThrow(map: Map<string, string>): void {
+  const d = defaultsFromEnv();
+  const ai = buildAiSlice(map, d);
+  if (ai.faceRecogFps > ai.bodyTrackFps) {
+    throw new AppError('face_recog_fps phải nhỏ hơn hoặc bằng body_track_fps', 422, 'VALIDATION_ERROR');
+  }
+  if (ai.enrollmentMinEmbeddings > ai.enrollmentMinImages) {
+    throw new AppError(
+      'Số embedding tối thiểu phải ≤ số ảnh tải lên tối thiểu',
+      422,
+      'VALIDATION_ERROR',
+    );
+  }
+}
+
+let snapshot: SettingsSnapshot = (() => {
+  const d = defaultsFromEnv();
+  const empty = new Map<string, string>();
+  const ai = buildAiSlice(empty, d);
+  return {
+    appTitle: d.appTitle,
+    corsOrigins: resolveCorsList(d.corsOriginRaw),
+    aiServiceUrl: d.aiServiceUrl,
+    jwtAccessExpires: d.jwtAccessExpires,
+    jwtRefreshExpires: d.jwtRefreshExpires,
+    minioEndpoint: d.minioEndpoint,
+    minioBucketSnapshots: d.minioBucketSnapshots,
+    minioBucketEnrollment: d.minioBucketEnrollment,
+    minioBucketFaceTraining: d.minioBucketFaceTraining,
+    minioBucketModels: d.minioBucketModels,
+    ...ai,
+  };
+})();
+
+export function getSettingsSnapshot(): SettingsSnapshot {
+  return snapshot;
+}
+
+export async function refreshSettingsCache(): Promise<void> {
+  const rows = await db.appSetting.findMany({
+    where: { key: { in: [...SETTING_KEYS] } },
+  });
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const d = defaultsFromEnv();
+
+  const appTitle = map.get('app_title')?.trim() || d.appTitle;
+  const corsRaw = map.get('cors_origin') ?? '';
+  const aiServiceUrl = map.get('ai_service_url')?.trim() || d.aiServiceUrl;
+  const jwtAccessExpires = map.get('jwt_access_expires')?.trim() || d.jwtAccessExpires;
+  const jwtRefreshExpires = map.get('jwt_refresh_expires')?.trim() || d.jwtRefreshExpires;
+  const minioEndpoint = map.get('minio_endpoint')?.trim() || d.minioEndpoint;
+  const minioBucketSnapshots = map.get('minio_bucket_snapshots')?.trim() || d.minioBucketSnapshots;
+  const minioBucketEnrollment = map.get('minio_bucket_enrollment')?.trim() || d.minioBucketEnrollment;
+  const minioBucketFaceTraining = map.get('minio_bucket_face_training')?.trim() || d.minioBucketFaceTraining;
+  const minioBucketModels = map.get('minio_bucket_models')?.trim() || d.minioBucketModels;
+
+  let ai = buildAiSlice(map, d);
+  if (ai.faceRecogFps > ai.bodyTrackFps) {
+    ai = { ...ai, faceRecogFps: ai.bodyTrackFps };
+  }
+  if (ai.enrollmentMinEmbeddings > ai.enrollmentMinImages) {
+    ai = { ...ai, enrollmentMinEmbeddings: ai.enrollmentMinImages };
+  }
+
+  snapshot = {
+    appTitle,
+    corsOrigins: resolveCorsList(corsRaw),
+    aiServiceUrl,
+    jwtAccessExpires,
+    jwtRefreshExpires,
+    minioEndpoint,
+    minioBucketSnapshots,
+    minioBucketEnrollment,
+    minioBucketFaceTraining,
+    minioBucketModels,
+    ...ai,
+  };
+}

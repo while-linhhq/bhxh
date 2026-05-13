@@ -8,6 +8,8 @@ export interface AuthUser {
 }
 
 interface AuthState {
+  /** false until persist đọc xong localStorage — tránh Navigate sai lúc đầu. */
+  _hydrated: boolean;
   user: AuthUser | null;
   accessToken: string | null;
   refreshToken: string | null;
@@ -19,6 +21,7 @@ interface AuthState {
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
+      _hydrated: false,
       user: null,
       accessToken: null,
       refreshToken: null,
@@ -38,6 +41,18 @@ export const useAuthStore = create<AuthState>()(
 
       isAuthenticated: () => !!get().user && !!get().accessToken,
     }),
-    { name: 'bhxh-auth', partialize: (s) => ({ user: s.user, accessToken: s.accessToken, refreshToken: s.refreshToken }) },
+    {
+      name: 'bhxh-auth',
+      partialize: (s) => ({ user: s.user, accessToken: s.accessToken, refreshToken: s.refreshToken }),
+      onRehydrateStorage: () => (_state, error) => {
+        if (error) {
+          console.error('[auth persist]', error);
+        }
+        // persist có thể gọi callback đồng bộ trong lúc `create()` chưa gán xong `useAuthStore` → TDZ.
+        queueMicrotask(() => {
+          useAuthStore.setState({ _hydrated: true });
+        });
+      },
+    },
   ),
 );

@@ -3,9 +3,12 @@ import { createServer } from 'http';
 
 import { createApp } from './app.js';
 import { env } from './config/env.js';
+import { refreshSettingsCache } from './services/settings-cache.js';
 import { initSocket } from './services/socket.js';
 import { startEventSubscriber } from './services/event-subscriber.js';
 import { logger } from './utils/logger.js';
+
+await refreshSettingsCache();
 
 const app = createApp();
 const server = createServer(app);

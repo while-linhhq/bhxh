@@ -15,6 +15,7 @@ from uuid import uuid4
 
 import numpy as np
 
+from app.core import app_settings_overrides as app_db
 from app.core.config import settings
 from app.pipeline.reid import cosine_similarity
 from app.storage import redis_client
@@ -117,8 +118,12 @@ class TrackManager:
 
     def _match_lost_track(self, event: TrackEvent) -> Optional[str]:
         now = event.timestamp
-        timeout = settings.reid_timeout_seconds
-        threshold = settings.reid_similarity_threshold
+        timeout = app_db.runtime_int(
+            'reid_timeout_seconds', settings.reid_timeout_seconds, 1, 600,
+        )
+        threshold = app_db.runtime_float(
+            'reid_similarity_threshold', settings.reid_similarity_threshold, 0.0, 1.0,
+        )
 
         lost_ids = self._r.zrangebyscore('lost_tracks', now - timeout, now)
         best_id: Optional[str] = None
@@ -172,11 +177,18 @@ class TrackManager:
         raw_votes = self._r.lrange(votes_key, 0, -1)
         votes = [json.loads(v) for v in raw_votes]
 
-        if len(votes) < settings.face_confirm_min_votes:
+        min_votes = app_db.runtime_int(
+            'face_confirm_min_votes', settings.face_confirm_min_votes, 1, 50,
+        )
+        if len(votes) < min_votes:
             return
 
-        threshold = settings.face_match_threshold
-        confirm_threshold = settings.face_confirm_threshold
+        threshold = app_db.runtime_float(
+            'face_match_threshold', settings.face_match_threshold, 0.0, 1.0,
+        )
+        confirm_threshold = app_db.runtime_float(
+            'face_confirm_threshold', settings.face_confirm_threshold, 0.0, 1.0,
+        )
 
         candidates = [v for v in votes if v['score'] >= threshold and v['identity_id']]
         if not candidates:
@@ -188,7 +200,7 @@ class TrackManager:
         winner_id, count = counter.most_common(1)[0]
         avg_score = float(np.mean([v['score'] for v in candidates if v['identity_id'] == winner_id]))
 
-        if count >= settings.face_confirm_min_votes and avg_score >= confirm_threshold:
+        if count >= min_votes and avg_score >= confirm_threshold:
             self._assign_employee(global_id, winner_id, avg_score)
         elif len(votes) >= 10 and not candidates:
             self._mark_stranger(global_id)

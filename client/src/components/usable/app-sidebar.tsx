@@ -9,11 +9,14 @@ import {
   UserX,
   FileBarChart2,
   LogOut,
+  Settings,
   ShieldCheck,
+  FlaskConical,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PATHS } from '@/router/paths';
 import { useAuthStore } from '@/features/auth/store/auth-store';
+import { usePublicAppTitle } from '@/features/settings';
 
 interface NavItem {
   to: string;
@@ -25,16 +28,19 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: PATHS.dashboard, label: 'Tổng quan', icon: <LayoutDashboard size={18} /> },
   { to: PATHS.employees, label: 'Nhân viên', icon: <Users size={18} /> },
+  { to: PATHS.enrollmentVerify, label: 'Kiểm tra đăng ký', icon: <FlaskConical size={18} />, roles: ['admin', 'manager'] },
   { to: PATHS.attendance, label: 'Chấm công', icon: <ClockArrowUp size={18} /> },
   { to: PATHS.cameras, label: 'Camera', icon: <Camera size={18} />, roles: ['admin', 'manager'] },
   { to: PATHS.traceLive, label: 'Đang hiện diện', icon: <Route size={18} /> },
   { to: PATHS.trace, label: 'Tra cứu hành trình', icon: <Route size={18} /> },
   { to: PATHS.strangers, label: 'Người lạ', icon: <UserX size={18} /> },
   { to: PATHS.reports, label: 'Báo cáo', icon: <FileBarChart2 size={18} />, roles: ['admin', 'manager'] },
+  { to: PATHS.settings, label: 'Cấu hình', icon: <Settings size={18} />, roles: ['admin'] },
 ];
 
 export const AppSidebar: FC = () => {
   const { user, logout } = useAuthStore();
+  const appTitle = usePublicAppTitle();
 
   return (
     <aside
@@ -46,7 +52,7 @@ export const AppSidebar: FC = () => {
         <ShieldCheck size={28} className="text-accent-500 flex-shrink-0" />
         <div className="min-w-0">
           <p className="text-white font-bold text-sm leading-tight truncate">BHXH Camera</p>
-          <p className="text-primary-300 text-xs truncate">Hệ thống Chấm Công</p>
+          <p className="text-primary-300 text-xs truncate">{appTitle ?? 'Hệ thống Chấm Công'}</p>
         </div>
       </div>
 

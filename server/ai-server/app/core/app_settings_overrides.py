@@ -1,0 +1,73 @@
+"""Runtime tuning from shared Postgres `app_settings` (written by app-server admin UI)."""
+from __future__ import annotations
+
+import logging
+import time
+
+from sqlalchemy import bindparam, text
+
+from app.core.config import settings
+from app.db.session import engine
+
+logger = logging.getLogger(__name__)
+
+APP_SETTINGS_AI_KEYS = (
+    'enrollment_min_images',
+    'enrollment_min_embeddings',
+    'num_inference_workers',
+    'body_track_fps',
+    'face_recog_fps',
+    'reid_timeout_seconds',
+    'reid_similarity_threshold',
+    'face_match_threshold',
+    'face_confirm_threshold',
+    'face_confirm_min_votes',
+)
+
+_CACHE: dict[str, str] | None = None
+_TS: float = 0.0
+_TTL = 15.0
+
+
+def _load_rows() -> dict[str, str]:
+    stmt = text('SELECT key, value FROM app_settings WHERE key IN :keys').bindparams(
+        bindparam('keys', expanding=True),
+    )
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(stmt, {'keys': list(APP_SETTINGS_AI_KEYS)}).mappings().all()
+    except Exception as exc:
+        logger.warning('app_settings load failed (using .env defaults): %s', exc)
+        return {}
+    return {str(r['key']): str(r['value']) for r in rows}
+
+
+def _get_map() -> dict[str, str]:
+    global _CACHE, _TS
+    now = time.monotonic()
+    if _CACHE is None or now - _TS > _TTL:
+        _CACHE = _load_rows()
+        _TS = now
+    return _CACHE
+
+
+def runtime_int(key: str, default: int, lo: int, hi: int) -> int:
+    raw = (_get_map().get(key) or '').strip()
+    if not raw:
+        return default
+    try:
+        n = int(raw, 10)
+    except ValueError:
+        return default
+    return max(lo, min(hi, n))
+
+
+def runtime_float(key: str, default: float, lo: float, hi: float) -> float:
+    raw = (_get_map().get(key) or '').strip()
+    if not raw:
+        return default
+    try:
+        n = float(raw)
+    except ValueError:
+        return default
+    return max(lo, min(hi, n))

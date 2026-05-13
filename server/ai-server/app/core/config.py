@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     face_match_threshold: float = 0.65
     face_confirm_threshold: float = 0.72
     face_confirm_min_votes: int = 3
+    enrollment_min_images: int = 5
+    enrollment_min_embeddings: int = 3
 
 
 settings = Settings()

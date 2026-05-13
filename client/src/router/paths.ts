@@ -8,4 +8,6 @@ export const PATHS = {
   traceLive: '/trace/live',
   strangers: '/strangers',
   reports: '/reports',
+  settings: '/settings',
+  enrollmentVerify: '/enrollment-verify',
 } as const;

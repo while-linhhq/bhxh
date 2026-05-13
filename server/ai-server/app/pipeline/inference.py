@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 
+from app.core import app_settings_overrides as app_db
 from app.core.config import settings
 from app.pipeline import face_recognition, liveness, reid
 
@@ -51,11 +52,16 @@ class InferenceWorkerPool:
         timestamp: float = frame_data['timestamp']
         frame_count: int = frame_data.get('frame_count', 0)
 
-        face_interval = max(1, settings.body_track_fps // settings.face_recog_fps)
+        body_fps = app_db.runtime_int('body_track_fps', settings.body_track_fps, 1, 120)
+        face_fps = app_db.runtime_int('face_recog_fps', settings.face_recog_fps, 1, 60)
+        if face_fps > body_fps:
+            face_fps = body_fps
+        face_interval = max(1, body_fps // face_fps)
         run_face = (frame_count % face_interval == 0)
 
         persons: list[dict] = []
         faces: list[dict] = []
+        yolo_boxes: Any = None
 
         with _model_lock:
             # -- Person detection (raw boxes + confidence scores) --
@@ -63,6 +69,7 @@ class InferenceWorkerPool:
                 try:
                     results = _yolo(frame, classes=[0], verbose=False)
                     for r in results:
+                        yolo_boxes = r.boxes
                         for box in r.boxes:
                             x1, y1, x2, y2 = box.xyxy[0].tolist()
                             persons.append({
@@ -105,6 +112,7 @@ class InferenceWorkerPool:
             'persons': appearance_results,
             'faces': faces,
             'frame': frame,
+            'yolo_boxes': yolo_boxes,
         }
 
     def shutdown(self) -> None:

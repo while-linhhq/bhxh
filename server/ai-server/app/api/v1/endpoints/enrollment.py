@@ -4,6 +4,7 @@ from typing import List
 import numpy as np
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
+from app.core import app_settings_overrides as app_db
 from app.core.config import settings
 from app.pipeline import face_recognition
 from app.storage import minio_client, redis_client, vector_db
@@ -26,8 +27,19 @@ async def enroll_employee(
     employee_id: str,
     files: List[UploadFile] = File(...),
 ) -> dict:
-    if len(files) < 5:
-        raise HTTPException(400, 'Minimum 5 images required for reliable recognition')
+    min_upload = app_db.runtime_int(
+        'enrollment_min_images', settings.enrollment_min_images, 1, 30,
+    )
+    min_emb = app_db.runtime_int(
+        'enrollment_min_embeddings', settings.enrollment_min_embeddings, 1, 30,
+    )
+    min_emb = min(min_emb, min_upload)
+
+    if len(files) < min_upload:
+        raise HTTPException(
+            400,
+            f'Cần ít nhất {min_upload} ảnh (cấu hình hệ thống).',
+        )
 
     embeddings: list[list[float]] = []
     saved = 0
@@ -79,11 +91,11 @@ async def enroll_employee(
 
         embeddings.append(best.embedding)
 
-    if len(embeddings) < 3:
+    if len(embeddings) < min_emb:
         raise HTTPException(
             422,
-            f'Only {len(embeddings)} quality images found (need ≥3). '
-            'Use clearer photos with different angles and lighting.',
+            f'Chỉ có {len(embeddings)} ảnh đạt chất lượng embedding (cần ≥ {min_emb}). '
+            'Thử ảnh rõ hơn, nhiều góc/ánh sáng.',
         )
 
     # Mean embedding, re-normalize
@@ -97,6 +109,68 @@ async def enroll_employee(
 
     logger.info('Enrolled employee %s with %d embeddings', employee_id, len(embeddings))
     return {'success': True, 'embeddings_used': len(embeddings), 'images_saved': saved}
+
+
+@router.post('/employees/{employee_id}/verify', summary='Kiểm tra ảnh vs pipeline Qdrant + vector đã đăng ký (read-only)')
+async def verify_enrollment(employee_id: str, files: List[UploadFile] = File(...)) -> dict:
+    if not files:
+        raise HTTPException(400, 'Cần ít nhất một ảnh')
+
+    enrolled = vector_db.get_enrolled_vector(employee_id)
+    images_out: list[dict] = []
+
+    for file in files:
+        raw = await file.read()
+        name = file.filename or 'image.jpg'
+        frame = _decode_image(raw)
+        if frame is None:
+            images_out.append({'filename': name, 'ok': False, 'error': 'UNREADABLE_IMAGE'})
+            continue
+
+        detected = face_recognition.detect_and_embed(frame)
+        if not detected:
+            images_out.append({
+                'filename': name,
+                'ok': False,
+                'error': 'NO_FACE',
+                'facesDetected': 0,
+            })
+            continue
+
+        best = max(detected, key=lambda f: f.quality)
+        emb = best.embedding
+        top5 = vector_db.search_top_k(emb, 5)
+
+        sim_template: float | None = None
+        if enrolled is not None:
+            sim_template = float(
+                np.dot(np.array(emb, dtype=np.float32), np.array(enrolled, dtype=np.float32)),
+            )
+
+        expected_rank: int | None = None
+        for idx, (iid, _sc) in enumerate(top5):
+            if iid == employee_id:
+                expected_rank = idx + 1
+                break
+
+        top1_id = top5[0][0] if top5 else ''
+        top1_score = top5[0][1] if top5 else 0.0
+
+        images_out.append({
+            'filename': name,
+            'ok': True,
+            'facesDetected': len(detected),
+            'bestFaceQuality': float(best.quality),
+            'bbox': best.bbox,
+            'qdrantTopMatch': {'identityId': top1_id, 'score': top1_score},
+            'qdrantTop5': [{'identityId': iid, 'score': sc} for iid, sc in top5],
+            'expectedEmployeeRank': expected_rank,
+            'expectedIsQdrantTop1': top1_id == employee_id,
+            'cosineToEnrolledTemplate': sim_template,
+            'enrolledTemplatePresent': enrolled is not None,
+        })
+
+    return {'success': True, 'employeeId': employee_id, 'images': images_out}
 
 
 @router.delete('/employees/{employee_id}', summary='Remove employee enrollment (off-board face data)')

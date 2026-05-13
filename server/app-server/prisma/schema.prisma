@@ -91,3 +91,12 @@ model User {
 
   @@map("users")
 }
+
+/** Runtime webapp / integration params (no secrets — credentials stay in .env). */
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}

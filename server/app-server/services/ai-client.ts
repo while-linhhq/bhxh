@@ -3,10 +3,16 @@ import type { AxiosInstance } from 'axios';
 import FormData from 'form-data';
 
 import { env } from '../config/env.js';
+import { getSettingsSnapshot } from './settings-cache.js';
 
 const aiHttp: AxiosInstance = axios.create({
   baseURL: env.aiServiceUrl,
   timeout: 30_000,
+});
+
+aiHttp.interceptors.request.use((config) => {
+  config.baseURL = getSettingsSnapshot().aiServiceUrl;
+  return config;
 });
 
 export async function enrollEmployee(employeeId: string, files: Array<{ buffer: Buffer; originalname: string; mimetype: string }>): Promise<{ success: boolean; embeddings_used: number }> {
@@ -22,6 +28,40 @@ export async function enrollEmployee(employeeId: string, files: Array<{ buffer: 
 
 export async function removeEnrollment(employeeId: string): Promise<void> {
   await aiHttp.delete(`/internal/enrollment/employees/${employeeId}`);
+}
+
+export interface VerifyEnrollmentAiPayload {
+  success: boolean;
+  employeeId: string;
+  images: Array<{
+    filename: string;
+    ok: boolean;
+    error?: string;
+    facesDetected?: number;
+    bestFaceQuality?: number;
+    bbox?: number[];
+    qdrantTopMatch?: { identityId: string; score: number };
+    qdrantTop5?: Array<{ identityId: string; score: number }>;
+    expectedEmployeeRank?: number | null;
+    expectedIsQdrantTop1?: boolean;
+    cosineToEnrolledTemplate?: number | null;
+    enrolledTemplatePresent?: boolean;
+  }>;
+}
+
+export async function verifyEnrollmentRemote(
+  employeeId: string,
+  files: Array<{ buffer: Buffer; originalname: string; mimetype: string }>,
+): Promise<VerifyEnrollmentAiPayload> {
+  const form = new FormData();
+  for (const f of files) {
+    form.append('files', f.buffer, { filename: f.originalname, contentType: f.mimetype });
+  }
+  const { data } = await aiHttp.post(`/internal/enrollment/employees/${employeeId}/verify`, form, {
+    headers: form.getHeaders(),
+    timeout: 120_000,
+  });
+  return data as VerifyEnrollmentAiPayload;
 }
 
 export async function startCamera(cameraId: string, rtspUrl: string, name: string): Promise<void> {

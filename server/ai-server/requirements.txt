@@ -10,6 +10,8 @@ httpx>=0.27.0
 # Database
 asyncpg>=0.29.0
 sqlalchemy>=2.0.0
+# sync SQLAlchemy engine (session.py) defaults to psycopg2 for postgresql:// URLs
+psycopg2-binary>=2.9.9
 
 # AI/ML (install torch with CUDA index: pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128)
 # torch>=2.3.0

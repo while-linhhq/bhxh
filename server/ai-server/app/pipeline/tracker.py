@@ -32,46 +32,45 @@ class CameraTracker:
             from ultralytics.trackers.byte_tracker import BYTETracker
             from types import SimpleNamespace
 
-            # ByteTracker config compatible with Ultralytics 8.x
+            # Align with ultralytics/cfg/trackers/bytetrack.yaml (8.4+ BYTETracker(args) only — no frame_rate).
             args = SimpleNamespace(
                 tracker_type='bytetrack',
-                track_high_thresh=0.5,
+                track_high_thresh=0.25,
                 track_low_thresh=0.1,
-                new_track_thresh=0.6,
+                new_track_thresh=0.25,
                 track_buffer=30,
                 match_thresh=0.8,
-                mot20=False,
+                fuse_score=True,
             )
-            self._tracker = BYTETracker(args, frame_rate=10)
+            self._tracker = BYTETracker(args)
             logger.info('ByteTrack initialized for camera %s', self.camera_id)
         except Exception as exc:
             logger.error('ByteTrack init failed for %s: %s', self.camera_id, exc)
 
-    def update(self, detections: list[dict], frame_shape: tuple) -> list[TrackedPerson]:
-        """Update tracker with YOLO detections and return tracked persons.
+    def update(self, yolo_boxes: object | None, frame: np.ndarray | None) -> list[TrackedPerson]:
+        """Run ByteTrack on Ultralytics ``Boxes`` from the same YOLO forward as detections.
 
-        Args:
-            detections: list of {bbox: [x1,y1,x2,y2], conf: float}
-            frame_shape: (height, width)
+        Ultralytics 8.4+ ``BYTETracker.update`` expects ``results`` with ``.conf`` (Boxes), not a numpy array.
         """
-        if self._tracker is None or not detections:
+        if self._tracker is None or yolo_boxes is None or frame is None:
             return []
 
         try:
-            h, w = frame_shape[:2]
-            det_array = np.array([
-                [d['bbox'][0], d['bbox'][1], d['bbox'][2], d['bbox'][3], d['conf'], 0]
-                for d in detections
-            ], dtype=np.float32)
-
-            tracks = self._tracker.update(det_array, frame_shape[:2], frame_shape[:2])
-            result = []
-            for t in tracks:
-                x1, y1, x2, y2, track_id = t[:5]
+            tracks_np = self._tracker.update(yolo_boxes, img=frame)
+            if tracks_np is None or tracks_np.size == 0:
+                return []
+            if tracks_np.ndim == 1:
+                tracks_np = tracks_np.reshape(1, -1)
+            result: list[TrackedPerson] = []
+            for row in tracks_np:
+                t = row.tolist()
+                x1, y1, x2, y2 = float(t[0]), float(t[1]), float(t[2]), float(t[3])
+                track_id = int(t[4])
+                conf = float(t[5]) if len(t) > 5 else 1.0
                 result.append(TrackedPerson(
-                    local_track_id=int(track_id),
-                    bbox=[float(x1), float(y1), float(x2), float(y2)],
-                    confidence=float(t[5]) if len(t) > 5 else 1.0,
+                    local_track_id=track_id,
+                    bbox=[x1, y1, x2, y2],
+                    confidence=conf,
                 ))
             return result
         except Exception as exc:

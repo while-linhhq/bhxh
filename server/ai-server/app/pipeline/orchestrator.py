@@ -9,6 +9,7 @@ import queue
 import threading
 from typing import Any
 
+from app.core import app_settings_overrides as app_db
 from app.core.config import settings
 from app.managers.track_manager import TrackEvent, TrackManager
 from app.managers.trace_recorder import TraceRecorder
@@ -26,7 +27,10 @@ class Orchestrator:
         self._queues: dict[str, queue.Queue] = {}
         self._prev_track_ids: dict[str, set[int]] = {}
 
-        self._pool = InferenceWorkerPool(num_workers=settings.num_inference_workers)
+        nw = app_db.runtime_int(
+            'num_inference_workers', settings.num_inference_workers, 1, 32,
+        )
+        self._pool = InferenceWorkerPool(num_workers=nw)
         self._track_manager = TrackManager()
         self._trace_recorder = TraceRecorder()
 
@@ -139,9 +143,8 @@ class Orchestrator:
         if tracker is None:
             return
 
-        # Run ByteTrack update with raw person detections
-        detections = [{'bbox': p['bbox'], 'conf': p['conf']} for p in persons]
-        tracked = tracker.update(detections, frame.shape if frame is not None else (480, 640))
+        # ByteTrack (Ultralytics 8.4+) expects the same YOLO ``Boxes`` as the detector output
+        tracked = tracker.update(result.get('yolo_boxes'), frame)
 
         current_ids = {t.local_track_id for t in tracked}
         prev_ids = self._prev_track_ids.get(camera_id, set())
