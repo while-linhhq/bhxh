@@ -10,13 +10,14 @@ from typing import Any
 
 import numpy as np
 
+from app.core import app_settings_overrides as app_db
+from app.core.config import settings
 from app.pipeline import face_recognition, liveness, reid, skeleton
 from app.pipeline.frame_utils import for_inference
 
 logger = logging.getLogger(__name__)
 
 _model_lock = threading.Lock()
-_max_reid_persons = 3
 _yolo_imgsz = 640
 
 _yolo: Any = None
@@ -100,7 +101,10 @@ class InferenceWorkerPool:
 
             # -- Face on every pipeline frame that has persons (cadence = capture pipeline_fps) --
             if persons:
-                detected = face_recognition.detect_and_embed(frame)
+                quality_threshold = app_db.runtime_float(
+                    'face_quality_threshold', settings.face_quality_threshold, 0.0, 1.0,
+                )
+                detected = face_recognition.detect_and_embed(frame, quality_threshold=quality_threshold)
                 for det in detected:
                     if not liveness.is_real_face(det.crop):
                         continue
@@ -111,14 +115,16 @@ class InferenceWorkerPool:
                     })
 
             # Re-ID + skeleton on GPU — must stay inside lock (was parallel with YOLO/InsightFace → OOM/driver reset)
+            max_reid = app_db.runtime_int('max_reid_persons', settings.max_reid_persons, 1, 10)
+            skel_conf = app_db.runtime_float('skeleton_conf_threshold', settings.skeleton_conf_threshold, 0.0, 1.0)
             appearance_results: list[dict] = []
-            for p in sorted(persons, key=lambda x: x['conf'], reverse=True)[:_max_reid_persons]:
+            for p in sorted(persons, key=lambda x: x['conf'], reverse=True)[:max_reid]:
                 x1, y1, x2, y2 = [int(c) for c in p['bbox']]
                 crop = frame[max(0, y1):y2, max(0, x1):x2]
                 if crop.size == 0:
                     continue
                 app_vec = reid.extract_embedding(crop)
-                skel_vec = skeleton.extract(p.get('keypoints'))
+                skel_vec = skeleton.extract(p.get('keypoints'), conf_threshold=skel_conf)
                 appearance_results.append({
                     'bbox': p['bbox'],
                     'conf': p['conf'],

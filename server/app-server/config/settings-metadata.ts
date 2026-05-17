@@ -1,6 +1,6 @@
 import type { SettingKey } from './settings-keys.js';
 
-export type SettingCategory = 'app' | 'security' | 'integrations' | 'storage' | 'ai';
+export type SettingCategory = 'app' | 'security' | 'integrations' | 'storage' | 'ai' | 'tracking';
 
 export interface SettingFieldMeta {
   key: SettingKey;
@@ -108,6 +108,83 @@ export const SETTINGS_FIELD_META: readonly SettingFieldMeta[] = [
     hint: 'FACE_CONFIRM_MIN_VOTES.',
     category: 'ai',
     envVar: 'FACE_CONFIRM_MIN_VOTES',
+  },
+  {
+    key: 'combined_reid_threshold',
+    label: 'ReID kết hợp — ngưỡng tổng hợp (appearance + skeleton)',
+    hint: 'COMBINED_REID_THRESHOLD (0–1). Áp dụng trong ~15 giây, không cần khởi động lại.',
+    category: 'ai',
+    envVar: 'COMBINED_REID_THRESHOLD',
+  },
+  {
+    key: 'skeleton_weight',
+    label: 'ReID — trọng số skeleton trong combined score',
+    hint: 'SKELETON_WEIGHT (0–1). 0 = chỉ appearance, 1 = chỉ skeleton. Áp dụng trong ~15 giây.',
+    category: 'ai',
+    envVar: 'SKELETON_WEIGHT',
+  },
+  {
+    key: 'handoff_skeleton_threshold',
+    label: 'Handoff — ngưỡng skeleton khi chuyển camera',
+    hint: 'HANDOFF_SKELETON_THRESHOLD (0–1). Skeleton similarity tối thiểu để nhận handoff token. Áp dụng trong ~15 giây.',
+    category: 'ai',
+    envVar: 'HANDOFF_SKELETON_THRESHOLD',
+  },
+  {
+    key: 'face_quality_threshold',
+    label: 'Nhận diện — ngưỡng chất lượng khuôn mặt',
+    hint: 'FACE_QUALITY_THRESHOLD (0–1). Khuôn mặt có chất lượng thấp hơn ngưỡng này sẽ bị bỏ qua. Áp dụng trong ~15 giây.',
+    category: 'ai',
+    envVar: 'FACE_QUALITY_THRESHOLD',
+  },
+  {
+    key: 'max_reid_persons',
+    label: 'ReID — số người tối đa xử lý mỗi frame',
+    hint: 'MAX_REID_PERSONS (1–10). Giới hạn số người được ReID trong một frame để tiết kiệm GPU. Áp dụng trong ~15 giây.',
+    category: 'ai',
+    envVar: 'MAX_REID_PERSONS',
+  },
+  {
+    key: 'skeleton_conf_threshold',
+    label: 'Skeleton — ngưỡng confidence keypoint',
+    hint: 'SKELETON_CONF_THRESHOLD (0–1). Keypoint có confidence thấp hơn ngưỡng này sẽ bị loại khi tính skeleton descriptor. Áp dụng trong ~15 giây.',
+    category: 'ai',
+    envVar: 'SKELETON_CONF_THRESHOLD',
+  },
+  {
+    key: 'bytetrack_high_thresh',
+    label: 'ByteTrack — high detection threshold',
+    hint: 'BYTETRACK_HIGH_THRESH (0–1). Phát hiện người có confidence ≥ ngưỡng này mới vào pool chính. Yêu cầu dừng và khởi động lại camera.',
+    category: 'tracking',
+    envVar: 'BYTETRACK_HIGH_THRESH',
+  },
+  {
+    key: 'bytetrack_low_thresh',
+    label: 'ByteTrack — low detection threshold',
+    hint: 'BYTETRACK_LOW_THRESH (0–1). Phát hiện trong khoảng [low, high) dùng cho track recovery. Yêu cầu dừng và khởi động lại camera.',
+    category: 'tracking',
+    envVar: 'BYTETRACK_LOW_THRESH',
+  },
+  {
+    key: 'bytetrack_new_track_thresh',
+    label: 'ByteTrack — new track threshold',
+    hint: 'BYTETRACK_NEW_TRACK_THRESH (0–1). Ngưỡng confidence để khởi tạo track mới. Yêu cầu dừng và khởi động lại camera.',
+    category: 'tracking',
+    envVar: 'BYTETRACK_NEW_TRACK_THRESH',
+  },
+  {
+    key: 'bytetrack_buffer',
+    label: 'ByteTrack — track buffer (frames)',
+    hint: 'BYTETRACK_BUFFER (1–300). Số frame giữ track khi mất phát hiện trước khi xóa. Yêu cầu dừng và khởi động lại camera.',
+    category: 'tracking',
+    envVar: 'BYTETRACK_BUFFER',
+  },
+  {
+    key: 'bytetrack_match_thresh',
+    label: 'ByteTrack — IoU match threshold',
+    hint: 'BYTETRACK_MATCH_THRESH (0–1). Ngưỡng IoU để ghép detection với track hiện có. Yêu cầu dừng và khởi động lại camera.',
+    category: 'tracking',
+    envVar: 'BYTETRACK_MATCH_THRESH',
   },
   {
     key: 'minio_endpoint',

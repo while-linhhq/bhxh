@@ -9,6 +9,8 @@ from typing import Optional
 
 import numpy as np
 
+from app.core import app_settings_overrides as app_db
+
 logger = logging.getLogger(__name__)
 
 
@@ -32,18 +34,24 @@ class CameraTracker:
             from ultralytics.trackers.byte_tracker import BYTETracker
             from types import SimpleNamespace
 
+            bt = app_db.runtime_bytetrack()
             # Align with ultralytics/cfg/trackers/bytetrack.yaml (8.4+ BYTETracker(args) only — no frame_rate).
             args = SimpleNamespace(
                 tracker_type='bytetrack',
-                track_high_thresh=0.25,
-                track_low_thresh=0.1,
-                new_track_thresh=0.25,
-                track_buffer=30,
-                match_thresh=0.8,
+                track_high_thresh=bt['track_high_thresh'],
+                track_low_thresh=bt['track_low_thresh'],
+                new_track_thresh=bt['new_track_thresh'],
+                track_buffer=bt['track_buffer'],
+                match_thresh=bt['match_thresh'],
                 fuse_score=True,
             )
             self._tracker = BYTETracker(args)
-            logger.info('ByteTrack initialized for camera %s', self.camera_id)
+            logger.info(
+                'ByteTrack init for %s: high=%.2f low=%.2f new=%.2f buffer=%d match=%.2f',
+                self.camera_id,
+                bt['track_high_thresh'], bt['track_low_thresh'],
+                bt['new_track_thresh'], bt['track_buffer'], bt['match_thresh'],
+            )
         except Exception as exc:
             logger.error('ByteTrack init failed for %s: %s', self.camera_id, exc)
 

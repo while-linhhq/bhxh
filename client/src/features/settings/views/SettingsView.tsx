@@ -9,7 +9,7 @@ import { listAdminSettings, patchAdminSettings } from '../services/settings-api'
 import type { AdminSettingRow } from '../types/settings.types';
 
 function groupByCategory(rows: AdminSettingRow[]) {
-  const order: AdminSettingRow['category'][] = ['app', 'security', 'integrations', 'ai', 'storage'];
+  const order: AdminSettingRow['category'][] = ['app', 'security', 'integrations', 'ai', 'tracking', 'storage'];
   const map = new Map<AdminSettingRow['category'], AdminSettingRow[]>();
   for (const r of rows) {
     const list = map.get(r.category) ?? [];

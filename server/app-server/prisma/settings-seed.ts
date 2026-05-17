@@ -29,5 +29,16 @@ export function buildAppSettingsFromEnv(): Record<SettingKey, string> {
     face_match_threshold: String(a.faceMatchThreshold),
     face_confirm_threshold: String(a.faceConfirmThreshold),
     face_confirm_min_votes: String(a.faceConfirmMinVotes),
+    combined_reid_threshold: String(a.combinedReidThreshold),
+    skeleton_weight: String(a.skeletonWeight),
+    handoff_skeleton_threshold: String(a.handoffSkeletonThreshold),
+    face_quality_threshold: String(a.faceQualityThreshold),
+    max_reid_persons: String(a.maxReidPersons),
+    skeleton_conf_threshold: String(a.skeletonConfThreshold),
+    bytetrack_high_thresh: String(a.bytetrackHighThresh),
+    bytetrack_low_thresh: String(a.bytetrackLowThresh),
+    bytetrack_new_track_thresh: String(a.bytetrackNewTrackThresh),
+    bytetrack_buffer: String(a.bytetrackBuffer),
+    bytetrack_match_thresh: String(a.bytetrackMatchThresh),
   };
 }

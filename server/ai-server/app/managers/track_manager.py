@@ -38,6 +38,7 @@ import numpy as np
 from app.core import app_settings_overrides as app_db
 from app.core.config import settings
 from app.pipeline import skeleton as skeleton_mod
+
 from app.pipeline.reid import cosine_similarity
 from app.storage import redis_client
 
@@ -46,10 +47,6 @@ logger = logging.getLogger(__name__)
 CHECKIN_CHANNEL = 'checkin_event'
 STRANGER_CHANNEL = 'stranger_alert'
 
-# When both appearance and skeleton are available, use this combined threshold.
-# Lower than the appearance-only threshold (reid_similarity_threshold ≈ 0.75)
-# because skeleton alone is less discriminative but the combination is still useful.
-_COMBINED_REID_THRESHOLD = 0.50
 
 
 @dataclass
@@ -197,9 +194,12 @@ class TrackManager:
                     pass
 
             if event.skeleton_vec and skel_sim > 0:
-                # Combined score: skeleton weighted higher for uniform workers
-                combined = 0.4 * app_sim + 0.6 * skel_sim
-                passes = combined >= _COMBINED_REID_THRESHOLD
+                skel_w = app_db.runtime_float('skeleton_weight', settings.skeleton_weight, 0.0, 1.0)
+                combined = (1.0 - skel_w) * app_sim + skel_w * skel_sim
+                combined_thresh = app_db.runtime_float(
+                    'combined_reid_threshold', settings.combined_reid_threshold, 0.0, 1.0,
+                )
+                passes = combined >= combined_thresh
             else:
                 combined = app_sim
                 passes = combined >= app_threshold
@@ -219,7 +219,8 @@ class TrackManager:
         raw = (app_db._get_map().get('camera_topology') or '{}').strip()
         try:
             return json.loads(raw)
-        except Exception:
+        except Exception as exc:
+            logger.warning('camera_topology JSON parse failed: %s', exc)
             return {}
 
     def _write_handoff_tokens(
@@ -300,8 +301,10 @@ class TrackManager:
                     if sim > best_sim:
                         best_sim = sim
                         best_cand = cand
-            # Only use skeleton match if it's reasonably confident
-            chosen = best_cand if (best_cand and best_sim >= 0.45) else max(
+            handoff_thresh = app_db.runtime_float(
+                'handoff_skeleton_threshold', settings.handoff_skeleton_threshold, 0.0, 1.0,
+            )
+            chosen = best_cand if (best_cand and best_sim >= handoff_thresh) else max(
                 candidates, key=lambda c: c.get('confidence', 0),
             )
         else:
@@ -376,8 +379,6 @@ class TrackManager:
 
         if count >= min_votes and avg_score >= confirm_threshold:
             self._assign_employee(global_id, winner_id, avg_score)
-        elif len(votes) >= 10 and not candidates:
-            self._mark_stranger(global_id)
 
     def _assign_employee(self, global_id: str, employee_id: str, confidence: float) -> None:
         if self._r.hget(f'track:{global_id}', 'identity_type') == 'employee':
@@ -386,7 +387,7 @@ class TrackManager:
         self._r.hset(f'track:{global_id}', mapping={
             'identity_type': 'employee',
             'identity_id': employee_id,
-            'identity_conf': confidence,
+            'identity_conf': str(max(0.0, min(1.0, float(confidence)))),
         })
 
         camera_id = self._r.hget(f'track:{global_id}', 'last_camera') or ''

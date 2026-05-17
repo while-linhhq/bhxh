@@ -63,5 +63,20 @@ class Settings(BaseSettings):
     enrollment_min_images: int = 5
     enrollment_min_embeddings: int = 3
 
+    # ReID & skeleton (runtime-tunable via app_settings)
+    combined_reid_threshold: float = 0.50
+    skeleton_weight: float = 0.60
+    handoff_skeleton_threshold: float = 0.45
+    face_quality_threshold: float = 0.50
+    max_reid_persons: int = 3
+    skeleton_conf_threshold: float = 0.30
+
+    # ByteTrack (applies on camera restart)
+    bytetrack_high_thresh: float = 0.25
+    bytetrack_low_thresh: float = 0.10
+    bytetrack_new_track_thresh: float = 0.25
+    bytetrack_buffer: int = 30
+    bytetrack_match_thresh: float = 0.80
+
 
 settings = Settings()

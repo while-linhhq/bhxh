@@ -14,7 +14,8 @@
     "security": "Security & CORS",
     "integrations": "Integrations",
     "storage": "MinIO / storage",
-    "ai": "AI — inference & face enrollment"
+    "ai": "AI — inference & face enrollment",
+    "tracking": "Tracking (ByteTrack)"
   },
   "fields": {
     "app_title": {
@@ -72,6 +73,50 @@
     "face_confirm_min_votes": {
       "label": "Recognition — minimum votes to confirm",
       "hint": "FACE_CONFIRM_MIN_VOTES."
+    },
+    "combined_reid_threshold": {
+      "label": "ReID — combined score threshold (appearance + skeleton)",
+      "hint": "COMBINED_REID_THRESHOLD (0–1). Applied within ~15 s, no restart needed."
+    },
+    "skeleton_weight": {
+      "label": "ReID — skeleton weight in combined score",
+      "hint": "SKELETON_WEIGHT (0–1). 0 = appearance only, 1 = skeleton only. Applied within ~15 s."
+    },
+    "handoff_skeleton_threshold": {
+      "label": "Handoff — skeleton similarity threshold for camera handoff",
+      "hint": "HANDOFF_SKELETON_THRESHOLD (0–1). Minimum skeleton similarity to accept a handoff token. Applied within ~15 s."
+    },
+    "face_quality_threshold": {
+      "label": "Recognition — face quality threshold",
+      "hint": "FACE_QUALITY_THRESHOLD (0–1). Faces below this quality are skipped. Applied within ~15 s."
+    },
+    "max_reid_persons": {
+      "label": "ReID — maximum persons processed per frame",
+      "hint": "MAX_REID_PERSONS (1–10). Limits ReID processing per frame to save GPU. Applied within ~15 s."
+    },
+    "skeleton_conf_threshold": {
+      "label": "Skeleton — keypoint confidence threshold",
+      "hint": "SKELETON_CONF_THRESHOLD (0–1). Keypoints below this confidence are excluded from the skeleton descriptor. Applied within ~15 s."
+    },
+    "bytetrack_high_thresh": {
+      "label": "ByteTrack — high detection threshold",
+      "hint": "BYTETRACK_HIGH_THRESH (0–1). Detections at or above this confidence enter the primary pool. Camera restart required."
+    },
+    "bytetrack_low_thresh": {
+      "label": "ByteTrack — low detection threshold",
+      "hint": "BYTETRACK_LOW_THRESH (0–1). Detections in [low, high) are used for track recovery. Camera restart required."
+    },
+    "bytetrack_new_track_thresh": {
+      "label": "ByteTrack — new track confidence threshold",
+      "hint": "BYTETRACK_NEW_TRACK_THRESH (0–1). Minimum confidence to initialise a new track. Camera restart required."
+    },
+    "bytetrack_buffer": {
+      "label": "ByteTrack — track buffer (frames)",
+      "hint": "BYTETRACK_BUFFER (1–300). Frames to keep a track alive without a detection before deleting it. Camera restart required."
+    },
+    "bytetrack_match_thresh": {
+      "label": "ByteTrack — IoU match threshold",
+      "hint": "BYTETRACK_MATCH_THRESH (0–1). IoU threshold for matching detections to existing tracks. Camera restart required."
     },
     "minio_endpoint": {
       "label": "MinIO endpoint",

@@ -18,6 +18,17 @@ export const SETTING_KEYS = [
   'face_match_threshold',
   'face_confirm_threshold',
   'face_confirm_min_votes',
+  'combined_reid_threshold',
+  'skeleton_weight',
+  'handoff_skeleton_threshold',
+  'face_quality_threshold',
+  'max_reid_persons',
+  'skeleton_conf_threshold',
+  'bytetrack_high_thresh',
+  'bytetrack_low_thresh',
+  'bytetrack_new_track_thresh',
+  'bytetrack_buffer',
+  'bytetrack_match_thresh',
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];

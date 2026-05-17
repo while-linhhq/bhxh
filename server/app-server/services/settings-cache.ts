@@ -27,6 +27,17 @@ export interface SettingsSnapshot {
   faceMatchThreshold: number;
   faceConfirmThreshold: number;
   faceConfirmMinVotes: number;
+  combinedReidThreshold: number;
+  skeletonWeight: number;
+  handoffSkeletonThreshold: number;
+  faceQualityThreshold: number;
+  maxReidPersons: number;
+  skeletonConfThreshold: number;
+  bytetrackHighThresh: number;
+  bytetrackLowThresh: number;
+  bytetrackNewTrackThresh: number;
+  bytetrackBuffer: number;
+  bytetrackMatchThresh: number;
 }
 
 function defaultsFromEnv(): Omit<SettingsSnapshot, 'corsOrigins'> & { corsOriginRaw: string } {
@@ -51,6 +62,17 @@ function defaultsFromEnv(): Omit<SettingsSnapshot, 'corsOrigins'> & { corsOrigin
     faceMatchThreshold: a.faceMatchThreshold,
     faceConfirmThreshold: a.faceConfirmThreshold,
     faceConfirmMinVotes: a.faceConfirmMinVotes,
+    combinedReidThreshold: a.combinedReidThreshold,
+    skeletonWeight: a.skeletonWeight,
+    handoffSkeletonThreshold: a.handoffSkeletonThreshold,
+    faceQualityThreshold: a.faceQualityThreshold,
+    maxReidPersons: a.maxReidPersons,
+    skeletonConfThreshold: a.skeletonConfThreshold,
+    bytetrackHighThresh: a.bytetrackHighThresh,
+    bytetrackLowThresh: a.bytetrackLowThresh,
+    bytetrackNewTrackThresh: a.bytetrackNewTrackThresh,
+    bytetrackBuffer: a.bytetrackBuffer,
+    bytetrackMatchThresh: a.bytetrackMatchThresh,
   };
 }
 
@@ -88,8 +110,18 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
   | 'faceMatchThreshold'
   | 'faceConfirmThreshold'
   | 'faceConfirmMinVotes'
+  | 'combinedReidThreshold'
+  | 'skeletonWeight'
+  | 'handoffSkeletonThreshold'
+  | 'faceQualityThreshold'
+  | 'maxReidPersons'
+  | 'skeletonConfThreshold'
+  | 'bytetrackHighThresh'
+  | 'bytetrackLowThresh'
+  | 'bytetrackNewTrackThresh'
+  | 'bytetrackBuffer'
+  | 'bytetrackMatchThresh'
 > {
-  const a = AI_SETTINGS_DEFAULTS;
   return {
     enrollmentMinImages: parseIntBounded(map.get('enrollment_min_images'), d.enrollmentMinImages, 1, 30),
     enrollmentMinEmbeddings: parseIntBounded(
@@ -120,6 +152,17 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
       1,
     ),
     faceConfirmMinVotes: parseIntBounded(map.get('face_confirm_min_votes'), d.faceConfirmMinVotes, 1, 50),
+    combinedReidThreshold: parseFloatBounded(map.get('combined_reid_threshold'), d.combinedReidThreshold, 0, 1),
+    skeletonWeight: parseFloatBounded(map.get('skeleton_weight'), d.skeletonWeight, 0, 1),
+    handoffSkeletonThreshold: parseFloatBounded(map.get('handoff_skeleton_threshold'), d.handoffSkeletonThreshold, 0, 1),
+    faceQualityThreshold: parseFloatBounded(map.get('face_quality_threshold'), d.faceQualityThreshold, 0, 1),
+    maxReidPersons: parseIntBounded(map.get('max_reid_persons'), d.maxReidPersons, 1, 10),
+    skeletonConfThreshold: parseFloatBounded(map.get('skeleton_conf_threshold'), d.skeletonConfThreshold, 0, 1),
+    bytetrackHighThresh: parseFloatBounded(map.get('bytetrack_high_thresh'), d.bytetrackHighThresh, 0, 1),
+    bytetrackLowThresh: parseFloatBounded(map.get('bytetrack_low_thresh'), d.bytetrackLowThresh, 0, 1),
+    bytetrackNewTrackThresh: parseFloatBounded(map.get('bytetrack_new_track_thresh'), d.bytetrackNewTrackThresh, 0, 1),
+    bytetrackBuffer: parseIntBounded(map.get('bytetrack_buffer'), d.bytetrackBuffer, 1, 300),
+    bytetrackMatchThresh: parseFloatBounded(map.get('bytetrack_match_thresh'), d.bytetrackMatchThresh, 0, 1),
   };
 }
 

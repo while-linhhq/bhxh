@@ -21,7 +21,7 @@ export interface AdminSettingRow {
   key: string;
   label: string;
   hint: string;
-  category: 'app' | 'security' | 'integrations' | 'storage' | 'ai';
+  category: 'app' | 'security' | 'integrations' | 'storage' | 'ai' | 'tracking';
   envVar: string;
   dbValue: string | null;
   effectiveValue: string;

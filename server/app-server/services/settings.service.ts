@@ -44,6 +44,28 @@ function effectiveAsString(key: SettingKey): string {
       return String(s.faceConfirmThreshold);
     case 'face_confirm_min_votes':
       return String(s.faceConfirmMinVotes);
+    case 'combined_reid_threshold':
+      return String(s.combinedReidThreshold);
+    case 'skeleton_weight':
+      return String(s.skeletonWeight);
+    case 'handoff_skeleton_threshold':
+      return String(s.handoffSkeletonThreshold);
+    case 'face_quality_threshold':
+      return String(s.faceQualityThreshold);
+    case 'max_reid_persons':
+      return String(s.maxReidPersons);
+    case 'skeleton_conf_threshold':
+      return String(s.skeletonConfThreshold);
+    case 'bytetrack_high_thresh':
+      return String(s.bytetrackHighThresh);
+    case 'bytetrack_low_thresh':
+      return String(s.bytetrackLowThresh);
+    case 'bytetrack_new_track_thresh':
+      return String(s.bytetrackNewTrackThresh);
+    case 'bytetrack_buffer':
+      return String(s.bytetrackBuffer);
+    case 'bytetrack_match_thresh':
+      return String(s.bytetrackMatchThresh);
     default: {
       const _x: never = key;
       return _x;

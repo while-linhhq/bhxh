@@ -23,6 +23,19 @@ APP_SETTINGS_AI_KEYS = (
     'face_confirm_threshold',
     'face_confirm_min_votes',
     'camera_topology',
+    # ReID & skeleton
+    'combined_reid_threshold',
+    'skeleton_weight',
+    'handoff_skeleton_threshold',
+    'face_quality_threshold',
+    'max_reid_persons',
+    'skeleton_conf_threshold',
+    # ByteTrack
+    'bytetrack_high_thresh',
+    'bytetrack_low_thresh',
+    'bytetrack_new_track_thresh',
+    'bytetrack_buffer',
+    'bytetrack_match_thresh',
 )
 
 _CACHE: dict[str, str] | None = None
@@ -72,6 +85,17 @@ def runtime_pipeline_fps() -> int:
     if (m.get('body_track_fps') or '').strip():
         return runtime_int('body_track_fps', default, 1, 120)
     return default
+
+
+def runtime_bytetrack() -> dict:
+    """Return current ByteTrack params from DB → .env → hardcoded default."""
+    return {
+        'track_high_thresh': runtime_float('bytetrack_high_thresh', settings.bytetrack_high_thresh, 0.0, 1.0),
+        'track_low_thresh':  runtime_float('bytetrack_low_thresh',  settings.bytetrack_low_thresh,  0.0, 1.0),
+        'new_track_thresh':  runtime_float('bytetrack_new_track_thresh', settings.bytetrack_new_track_thresh, 0.0, 1.0),
+        'track_buffer':      runtime_int('bytetrack_buffer', settings.bytetrack_buffer, 1, 300),
+        'match_thresh':      runtime_float('bytetrack_match_thresh', settings.bytetrack_match_thresh, 0.0, 1.0),
+    }
 
 
 def runtime_float(key: str, default: float, lo: float, hi: float) -> float:

@@ -44,7 +44,7 @@ def load_model(providers: list[str] | None = None) -> None:
         logger.error('Failed to load InsightFace: %s', exc)
 
 
-def detect_and_embed(frame: np.ndarray) -> list[DetectedFace]:
+def detect_and_embed(frame: np.ndarray, quality_threshold: float = 0.50) -> list[DetectedFace]:
     """Detect all faces in a frame and return embeddings with quality scores."""
     if _app is None:
         return []
@@ -58,7 +58,7 @@ def detect_and_embed(frame: np.ndarray) -> list[DetectedFace]:
     results = []
     for face in faces:
         quality = _face_quality(face)
-        if quality < 0.5:
+        if quality < quality_threshold:
             continue
 
         emb: np.ndarray = face.embedding
