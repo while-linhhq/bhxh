@@ -4,6 +4,7 @@
   "enrollmentVerify": "Enrollment check",
   "attendance": "Attendance",
   "cameras": "Cameras",
+  "cameraTopology": "Camera topology",
   "traceLive": "Live presence",
   "trace": "Journey lookup",
   "strangers": "Strangers",

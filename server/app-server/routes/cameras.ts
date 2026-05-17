@@ -51,6 +51,9 @@ router.post('/', authorize('admin'), camerasController.create);
  */
 router.get('/status', camerasController.status);
 
+router.get('/topology', camerasController.getTopology);
+router.put('/topology', authorize('admin', 'manager'), camerasController.upsertTopology);
+
 /**
  * @openapi
  * /cameras/stats/stream:

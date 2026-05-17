@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { z } from 'zod';
 
 import * as aiClient from '../services/ai-client.js';
 import {
@@ -6,10 +7,20 @@ import {
   type CameraStatsSsePayload,
 } from '../services/camera-stats-sse.js';
 import * as camerasService from '../services/cameras.service.js';
+import { db } from '../services/db.js';
 import { redis } from '../services/redis.js';
 import { AppError, asyncHandler } from '../utils/app-error.js';
 import { param } from '../utils/params.js';
 import { createCameraSchema, updateCameraSchema } from '../validators/camera.validator.js';
+
+const TOPOLOGY_KEY = 'camera_topology';
+
+const transitSchema = z.object({
+  min_transit_sec: z.number().int().min(0).max(3600),
+  max_transit_sec: z.number().int().min(1).max(3600),
+});
+
+const topologySchema = z.record(z.string(), z.record(z.string(), transitSchema));
 
 const LIVE_CAMERA_STATS_KEY = 'bhxh:v1:live:camera_stats';
 
@@ -142,4 +153,61 @@ export const statsStream = asyncHandler(async (req: Request, res: Response) => {
   req.socket.setTimeout(0);
   const initial = await loadInitialCameraStats();
   addCameraStatsSseClient(res, initial);
+});
+
+/**
+ * @openapi
+ * /cameras/topology:
+ *   get:
+ *     tags: [Cameras]
+ *     summary: Get camera adjacency topology
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200:
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+ */
+export const getTopology = asyncHandler(async (_req: Request, res: Response) => {
+  const row = await db.appSetting.findUnique({ where: { key: TOPOLOGY_KEY } });
+  let data: unknown = {};
+  if (row?.value) {
+    try {
+      data = JSON.parse(row.value);
+    } catch {
+      data = {};
+    }
+  }
+  res.json({ success: true, data });
+});
+
+/**
+ * @openapi
+ * /cameras/topology:
+ *   put:
+ *     tags: [Cameras]
+ *     summary: Replace camera adjacency topology (admin/manager)
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema: { type: object }
+ *     responses:
+ *       200:
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+ */
+export const upsertTopology = asyncHandler(async (req: Request, res: Response) => {
+  const result = topologySchema.safeParse(req.body);
+  if (!result.success) {
+    throw new AppError('Invalid topology format', 422, 'VALIDATION_ERROR');
+  }
+  const value = JSON.stringify(result.data);
+  await db.appSetting.upsert({
+    where: { key: TOPOLOGY_KEY },
+    create: { key: TOPOLOGY_KEY, value },
+    update: { value },
+  });
+  res.json({ success: true, data: result.data });
 });

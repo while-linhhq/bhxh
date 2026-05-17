@@ -4,6 +4,7 @@ export const PATHS = {
   employees: '/employees',
   attendance: '/attendance',
   cameras: '/cameras',
+  cameraTopology: '/cameras/topology',
   trace: '/trace',
   traceLive: '/trace/live',
   strangers: '/strangers',

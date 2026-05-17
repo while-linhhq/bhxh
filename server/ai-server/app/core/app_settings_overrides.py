@@ -22,6 +22,7 @@ APP_SETTINGS_AI_KEYS = (
     'face_match_threshold',
     'face_confirm_threshold',
     'face_confirm_min_votes',
+    'camera_topology',
 )
 
 _CACHE: dict[str, str] | None = None

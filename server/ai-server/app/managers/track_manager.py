@@ -1,10 +1,30 @@
 """Global track lifecycle manager.
 
-Responsibilities:
-- Assign a stable global_track_id across cameras (Re-ID)
-- Vote-based identity resolution (employee or stranger)
-- Publish check-in / stranger events to Redis channels
+Responsibilities
+----------------
+1. Assign a stable global_track_id across cameras using two complementary
+   mechanisms:
+   a) Appearance ReID (OSNet cosine similarity) — existing behaviour.
+   b) **Spatial-Temporal Handoff** — when an employee is confirmed on
+      camera A, a short-lived Redis token is written for each adjacent
+      camera (from the topology config).  A new detection on an adjacent
+      camera consumes the token and inherits the identity without needing
+      face re-recognition.
+
+2. Skeleton-augmented ReID for uniform workers:
+   - Vertical body-proportion features (torso/height, leg/height) are
+     camera-angle invariant and are combined with OSNet appearance
+     embeddings.
+   - Combined score = 0.4 * appearance_sim + 0.6 * skeleton_sim when
+     both are available; falls back to appearance-only otherwise.
+   - Combined threshold (0.50) is lower than appearance-only (0.75)
+     because body proportions are less discriminative than textures.
+
+3. Vote-based identity resolution (employee / stranger).
+4. Publish check-in / stranger events to Redis channels.
 """
+from __future__ import annotations
+
 import json
 import logging
 import time
@@ -17,6 +37,7 @@ import numpy as np
 
 from app.core import app_settings_overrides as app_db
 from app.core.config import settings
+from app.pipeline import skeleton as skeleton_mod
 from app.pipeline.reid import cosine_similarity
 from app.storage import redis_client
 
@@ -24,6 +45,11 @@ logger = logging.getLogger(__name__)
 
 CHECKIN_CHANNEL = 'checkin_event'
 STRANGER_CHANNEL = 'stranger_alert'
+
+# When both appearance and skeleton are available, use this combined threshold.
+# Lower than the appearance-only threshold (reid_similarity_threshold ≈ 0.75)
+# because skeleton alone is less discriminative but the combination is still useful.
+_COMBINED_REID_THRESHOLD = 0.50
 
 
 @dataclass
@@ -33,6 +59,7 @@ class TrackEvent:
     bbox: list[float]
     timestamp: float
     appearance_vec: Optional[list[float]] = None
+    skeleton_vec: Optional[list[float]] = None
     face_embeddings: list[list[float]] = field(default_factory=list)
     frame: Optional[object] = None  # numpy array — avoid typing import cycle
 
@@ -48,9 +75,11 @@ class TrackManager:
     def process(self, event: TrackEvent) -> tuple[str, dict | None]:
         """Main entry point: resolve global ID, update identity votes.
 
-        Returns (global_id, identity_event) where identity_event is
-        {'type': str, 'id': str} when identity was just confirmed this call,
-        or None if identity was already known or still unresolved.
+        Returns
+        -------
+        (global_id, identity_event)
+            identity_event is {'type': str, 'id': str} when identity was
+            just confirmed this call, or None otherwise.
         """
         global_id = self._resolve_global_id(event)
         identity_event: dict | None = None
@@ -82,31 +111,42 @@ class TrackManager:
         global_id = self._r.get(local_key)
 
         if global_id:
-            self._r.hset(f'track:{global_id}', mapping={
+            # Known track — refresh timestamps and skeleton
+            updates: dict = {
                 'last_camera': event.camera_id,
                 'last_seen': event.timestamp,
-            })
+            }
+            if event.skeleton_vec:
+                updates['skeleton_vec'] = _vec_to_hex(event.skeleton_vec)
+            self._r.hset(f'track:{global_id}', mapping=updates)
             self._r.expire(f'track:{global_id}', 3600)
             return global_id
 
-        # Try to match against recently lost tracks (Re-ID)
+        # --- Try appearance-based ReID first ---
         if event.appearance_vec:
             global_id = self._match_lost_track(event)
 
+        # --- Try spatial-temporal handoff if ReID failed ---
+        if not global_id:
+            global_id = self._consume_handoff(event)
+
         if global_id:
-            # Re-attach to existing track
+            # Re-attach local track to existing global_id
             self._r.set(local_key, global_id, ex=3600)
             self._r.zrem('lost_tracks', global_id)
-            self._r.hset(f'track:{global_id}', 'status', 'active')
-            logger.info('Re-ID match: %s re-linked to %s', local_key, global_id)
+            updates = {
+                'status': 'active',
+                'last_camera': event.camera_id,
+                'last_seen': event.timestamp,
+            }
+            if event.skeleton_vec:
+                updates['skeleton_vec'] = _vec_to_hex(event.skeleton_vec)
+            self._r.hset(f'track:{global_id}', mapping=updates)
+            logger.info('Track re-linked: %s → %s', local_key, global_id)
         else:
-            # Brand new person
+            # Brand-new person
             global_id = f'trk_{uuid4().hex[:8]}'
             self._r.set(local_key, global_id, ex=3600)
-            app_vec_hex = ''
-            if event.appearance_vec:
-                app_vec_hex = np.array(event.appearance_vec, dtype=np.float32).tobytes().hex()
-
             self._r.hset(f'track:{global_id}', mapping={
                 'status': 'active',
                 'identity_type': 'unknown',
@@ -115,7 +155,8 @@ class TrackManager:
                 'first_seen': event.timestamp,
                 'last_camera': event.camera_id,
                 'last_seen': event.timestamp,
-                'appearance_vec': app_vec_hex,
+                'appearance_vec': _vec_to_hex(event.appearance_vec),
+                'skeleton_vec': _vec_to_hex(event.skeleton_vec),
             })
             self._r.expire(f'track:{global_id}', 3600)
             logger.debug('New track: %s', global_id)
@@ -123,42 +164,166 @@ class TrackManager:
         return global_id
 
     def _match_lost_track(self, event: TrackEvent) -> Optional[str]:
+        """Combined appearance + skeleton ReID against recently lost tracks."""
         now = event.timestamp
         timeout = app_db.runtime_int(
             'reid_timeout_seconds', settings.reid_timeout_seconds, 1, 600,
         )
-        threshold = app_db.runtime_float(
+        app_threshold = app_db.runtime_float(
             'reid_similarity_threshold', settings.reid_similarity_threshold, 0.0, 1.0,
         )
 
         lost_ids = self._r.zrangebyscore('lost_tracks', now - timeout, now)
         best_id: Optional[str] = None
-        best_sim = threshold - 0.01
+        best_score = -1.0
 
         for lost_id in lost_ids:
-            stored_hex = self._r.hget(f'track:{lost_id}', 'appearance_vec')
-            if not stored_hex:
-                continue
-            try:
-                stored_vec = np.frombuffer(bytes.fromhex(stored_hex), dtype=np.float32).tolist()
-                sim = cosine_similarity(event.appearance_vec, stored_vec)
-                if sim > best_sim:
-                    best_sim = sim
-                    best_id = lost_id
-            except Exception as exc:
-                logger.debug('Re-ID comparison error: %s', exc)
+            app_sim = 0.0
+            stored_app_hex = self._r.hget(f'track:{lost_id}', 'appearance_vec')
+            if stored_app_hex and event.appearance_vec:
+                try:
+                    stored_app = _hex_to_vec(stored_app_hex)
+                    app_sim = cosine_similarity(event.appearance_vec, stored_app)
+                except Exception:
+                    pass
+
+            skel_sim = 0.0
+            stored_skel_hex = self._r.hget(f'track:{lost_id}', 'skeleton_vec')
+            if stored_skel_hex and event.skeleton_vec:
+                try:
+                    stored_skel = _hex_to_vec(stored_skel_hex)
+                    skel_sim = skeleton_mod.similarity(event.skeleton_vec, stored_skel)
+                except Exception:
+                    pass
+
+            if event.skeleton_vec and skel_sim > 0:
+                # Combined score: skeleton weighted higher for uniform workers
+                combined = 0.4 * app_sim + 0.6 * skel_sim
+                passes = combined >= _COMBINED_REID_THRESHOLD
+            else:
+                combined = app_sim
+                passes = combined >= app_threshold
+
+            if passes and combined > best_score:
+                best_score = combined
+                best_id = lost_id
 
         return best_id
+
+    # ------------------------------------------------------------------ #
+    # Spatial-temporal handoff
+    # ------------------------------------------------------------------ #
+
+    def _get_topology(self) -> dict:
+        """Read camera adjacency map from app_settings (cached 15 s)."""
+        raw = (app_db._get_map().get('camera_topology') or '{}').strip()
+        try:
+            return json.loads(raw)
+        except Exception:
+            return {}
+
+    def _write_handoff_tokens(
+        self,
+        source_cam: str,
+        global_id: str,
+        employee_id: str,
+        confidence: float,
+    ) -> None:
+        """Write per-adjacent-camera handoff tokens so the next camera can
+        inherit identity without face re-recognition."""
+        topology = self._get_topology()
+        adjacencies = topology.get(source_cam, {})
+        if not adjacencies:
+            return
+
+        # Include stored skeleton for disambiguation when multiple employees
+        # transit the same adjacent camera within the time window.
+        skel_hex = self._r.hget(f'track:{global_id}', 'skeleton_vec')
+        skel_vec: Optional[list[float]] = None
+        if skel_hex:
+            try:
+                skel_vec = _hex_to_vec(skel_hex)
+            except Exception:
+                pass
+
+        for neighbor_cam, transit in adjacencies.items():
+            max_transit = int(transit.get('max_transit_sec', 90))
+            key = f'handoff:{neighbor_cam}:{global_id}'
+            self._r.setex(key, max_transit, json.dumps({
+                'global_id': global_id,
+                'identity_id': employee_id,
+                'confidence': confidence,
+                'source_camera': source_cam,
+                'skeleton_vec': skel_vec,
+            }))
+
+        logger.debug(
+            'Handoff tokens written for %s (employee=%s) → %d neighbours',
+            global_id, employee_id, len(adjacencies),
+        )
+
+    def _consume_handoff(self, event: TrackEvent) -> Optional[str]:
+        """Claim a handoff token for camera_id, returning the global_id.
+
+        When multiple tokens exist (several employees passed through the
+        adjacent camera within the window), skeleton similarity is used to
+        pick the best match.  Falls back to highest-confidence token.
+        """
+        keys = list(self._r.scan_iter(f'handoff:{event.camera_id}:*'))
+        if not keys:
+            return None
+
+        candidates: list[dict] = []
+        for key in keys:
+            raw = self._r.get(key)
+            if raw:
+                try:
+                    data = json.loads(raw)
+                    data['_key'] = key
+                    candidates.append(data)
+                except Exception:
+                    pass
+
+        if not candidates:
+            return None
+
+        chosen: dict
+        if len(candidates) == 1:
+            chosen = candidates[0]
+        elif event.skeleton_vec:
+            best_sim = -1.0
+            best_cand = None
+            for cand in candidates:
+                stored = cand.get('skeleton_vec')
+                if stored:
+                    sim = skeleton_mod.similarity(event.skeleton_vec, stored)
+                    if sim > best_sim:
+                        best_sim = sim
+                        best_cand = cand
+            # Only use skeleton match if it's reasonably confident
+            chosen = best_cand if (best_cand and best_sim >= 0.45) else max(
+                candidates, key=lambda c: c.get('confidence', 0),
+            )
+        else:
+            chosen = max(candidates, key=lambda c: c.get('confidence', 0))
+
+        # Consume the token (prevents double-assignment)
+        self._r.delete(chosen['_key'])
+        logger.info(
+            'Handoff consumed on cam %s: global_id=%s employee=%s',
+            event.camera_id, chosen['global_id'], chosen.get('identity_id'),
+        )
+        return chosen['global_id']
 
     # ------------------------------------------------------------------ #
     # Identity vote system
     # ------------------------------------------------------------------ #
 
     def _vote_identity(self, global_id: str, face_embedding: list[float]) -> dict | None:
-        # Skip if already confirmed
+        """Cast one face-match vote; return identity event if just confirmed."""
         current_type = self._r.hget(f'track:{global_id}', 'identity_type')
         if current_type in ('employee', 'stranger'):
-            return None
+            return None  # already confirmed
 
         from app.storage import vector_db
         result = vector_db.search(face_embedding, top_k=1)
@@ -167,19 +332,15 @@ class TrackManager:
         else:
             identity_id, score = result
 
-        vote = json.dumps({
-            'identity_id': identity_id,
-            'score': score,
-            'ts': time.time(),
-        })
+        vote = json.dumps({'identity_id': identity_id, 'score': score, 'ts': time.time()})
         votes_key = f'identity_votes:{global_id}'
         self._r.lpush(votes_key, vote)
-        self._r.ltrim(votes_key, 0, 9)  # Keep last 10 votes
+        self._r.ltrim(votes_key, 0, 9)
         self._r.expire(votes_key, 300)
 
         self._evaluate_votes(global_id, votes_key)
 
-        # Return event if identity was just confirmed this call
+        # Detect if identity was just confirmed this call
         new_type = self._r.hget(f'track:{global_id}', 'identity_type')
         if new_type in ('employee', 'stranger'):
             new_id = self._r.hget(f'track:{global_id}', 'identity_id') or ''
@@ -219,9 +380,8 @@ class TrackManager:
             self._mark_stranger(global_id)
 
     def _assign_employee(self, global_id: str, employee_id: str, confidence: float) -> None:
-        # Idempotent
-        if self._r.hget(f'track:{global_id}', 'identity_id'):
-            return
+        if self._r.hget(f'track:{global_id}', 'identity_type') == 'employee':
+            return  # idempotent
 
         self._r.hset(f'track:{global_id}', mapping={
             'identity_type': 'employee',
@@ -239,9 +399,13 @@ class TrackManager:
         }))
         logger.info('Employee confirmed: %s → %s (conf=%.2f)', global_id, employee_id, confidence)
 
+        # Write handoff tokens for adjacent cameras so the employee is
+        # recognised without face re-detection on the next camera
+        self._write_handoff_tokens(camera_id, global_id, employee_id, confidence)
+
     def _mark_stranger(self, global_id: str) -> None:
         if self._r.hget(f'track:{global_id}', 'identity_type') == 'stranger':
-            return
+            return  # idempotent
 
         stranger_id = f'STR_{global_id[-8:]}'
         self._r.hset(f'track:{global_id}', mapping={
@@ -256,3 +420,17 @@ class TrackManager:
             'timestamp': time.time(),
         }))
         logger.info('Stranger marked: %s → %s', global_id, stranger_id)
+
+
+# ------------------------------------------------------------------ #
+# Helpers
+# ------------------------------------------------------------------ #
+
+def _vec_to_hex(vec: Optional[list[float]]) -> str:
+    if not vec:
+        return ''
+    return np.array(vec, dtype=np.float32).tobytes().hex()
+
+
+def _hex_to_vec(hex_str: str) -> list[float]:
+    return np.frombuffer(bytes.fromhex(hex_str), dtype=np.float32).tolist()

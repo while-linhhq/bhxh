@@ -13,6 +13,7 @@ import {
   Settings,
   ShieldCheck,
   FlaskConical,
+  Network,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
@@ -35,6 +36,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: PATHS.enrollmentVerify, labelKey: 'enrollmentVerify', icon: <FlaskConical size={18} />, roles: ['admin', 'manager'] },
   { to: PATHS.attendance, labelKey: 'attendance', icon: <ClockArrowUp size={18} /> },
   { to: PATHS.cameras, labelKey: 'cameras', icon: <Camera size={18} />, roles: ['admin', 'manager'] },
+  { to: PATHS.cameraTopology, labelKey: 'cameraTopology', icon: <Network size={18} />, roles: ['admin', 'manager'] },
   { to: PATHS.traceLive, labelKey: 'traceLive', icon: <Radio size={18} />, end: true },
   { to: PATHS.trace, labelKey: 'trace', icon: <MapPinned size={18} />, end: true },
   { to: PATHS.strangers, labelKey: 'strangers', icon: <UserX size={18} /> },

@@ -41,5 +41,23 @@
     "title": "Deactivate camera",
     "message": "Deactivate camera <strong>{{name}}</strong> ({{id}})? The AI stream will stop if running.",
     "label": "Deactivate"
+  },
+  "topology": {
+    "title": "Camera topology",
+    "description": "Configure which cameras are adjacent and the expected transit time between them. Used for cross-camera identity handoff.",
+    "cameras": "Cameras",
+    "adjacentCameras": "Adjacent cameras",
+    "noEdges": "No adjacent cameras configured",
+    "addEdge": "Add adjacent camera",
+    "removeEdge": "Remove adjacency",
+    "minSec": "Min transit (s)",
+    "maxSec": "Max transit (s)",
+    "save": "Save topology",
+    "saved": "Topology saved",
+    "selectCamera": "Select a camera from the list",
+    "noCameras": "No cameras found. Add cameras first.",
+    "needMoreCameras": "At least two cameras are required to configure adjacency.",
+    "readonlyHint": "Only admins and managers can edit the topology.",
+    "maxSecError": "Max must be greater than min"
   }
 }

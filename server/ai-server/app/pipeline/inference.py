@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from app.pipeline import face_recognition, liveness, reid
+from app.pipeline import face_recognition, liveness, reid, skeleton
 from app.pipeline.frame_utils import for_inference
 
 logger = logging.getLogger(__name__)
@@ -21,17 +21,25 @@ _yolo_imgsz = 640
 
 _yolo: Any = None
 _yolo_device: str | int = 'cpu'
+_yolo_has_pose: bool = False
 
 
 def load_yolo() -> None:
-    global _yolo, _yolo_device
+    global _yolo, _yolo_device, _yolo_has_pose
     try:
         import torch
         from ultralytics import YOLO
 
         _yolo_device = 0 if torch.cuda.is_available() else 'cpu'
-        _yolo = YOLO('yolov8n.pt')
-        logger.info('YOLOv8n loaded (device=%s)', _yolo_device)
+        try:
+            _yolo = YOLO('yolov8n-pose.pt')
+            _yolo_has_pose = True
+            logger.info('YOLOv8n-pose loaded (device=%s) — skeleton ReID enabled', _yolo_device)
+        except Exception as pose_exc:
+            logger.warning('yolov8n-pose.pt not available (%s) — falling back to yolov8n.pt (no skeleton ReID)', pose_exc)
+            _yolo = YOLO('yolov8n.pt')
+            _yolo_has_pose = False
+            logger.info('YOLOv8n loaded (device=%s)', _yolo_device)
     except Exception as exc:
         logger.error('YOLO load failed: %s', exc)
 
@@ -64,7 +72,7 @@ class InferenceWorkerPool:
         yolo_boxes: Any = None
 
         with _model_lock:
-            # -- Person detection (raw boxes + confidence scores) --
+            # -- Person detection + optional pose keypoints --
             if _yolo is not None:
                 try:
                     results = _yolo(
@@ -76,11 +84,16 @@ class InferenceWorkerPool:
                     )
                     for r in results:
                         yolo_boxes = r.boxes
-                        for box in r.boxes:
+                        kps_data = r.keypoints if _yolo_has_pose else None
+                        for i, box in enumerate(r.boxes):
                             x1, y1, x2, y2 = box.xyxy[0].tolist()
+                            kps = None
+                            if kps_data is not None and i < len(kps_data.data):
+                                kps = kps_data.data[i].cpu().numpy()  # (17, 3)
                             persons.append({
                                 'bbox': [x1, y1, x2, y2],
                                 'conf': float(box.conf[0]),
+                                'keypoints': kps,
                             })
                 except Exception as exc:
                     logger.error('YOLO inference error on %s: %s', camera_id, exc)
@@ -97,7 +110,7 @@ class InferenceWorkerPool:
                         'quality': det.quality,
                     })
 
-            # Re-ID on GPU — must stay inside lock (was parallel with YOLO/InsightFace → OOM/driver reset)
+            # Re-ID + skeleton on GPU — must stay inside lock (was parallel with YOLO/InsightFace → OOM/driver reset)
             appearance_results: list[dict] = []
             for p in sorted(persons, key=lambda x: x['conf'], reverse=True)[:_max_reid_persons]:
                 x1, y1, x2, y2 = [int(c) for c in p['bbox']]
@@ -105,10 +118,12 @@ class InferenceWorkerPool:
                 if crop.size == 0:
                     continue
                 app_vec = reid.extract_embedding(crop)
+                skel_vec = skeleton.extract(p.get('keypoints'))
                 appearance_results.append({
                     'bbox': p['bbox'],
                     'conf': p['conf'],
                     'appearance_vec': app_vec,
+                    'skeleton_vec': skel_vec,
                 })
 
         return {

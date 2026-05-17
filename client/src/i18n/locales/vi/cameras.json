@@ -41,5 +41,23 @@
     "title": "Vô hiệu hóa camera",
     "message": "Xác nhận vô hiệu hóa camera <strong>{{name}}</strong> ({{id}})? Luồng AI sẽ dừng nếu đang chạy.",
     "label": "Vô hiệu hóa"
+  },
+  "topology": {
+    "title": "Topology camera",
+    "description": "Cấu hình các camera liền kề và thời gian di chuyển dự kiến giữa chúng. Dùng để chuyển danh tính qua các camera.",
+    "cameras": "Camera",
+    "adjacentCameras": "Camera liền kề",
+    "noEdges": "Chưa có camera liền kề nào",
+    "addEdge": "Thêm camera liền kề",
+    "removeEdge": "Xóa liên kết",
+    "minSec": "Thời gian tối thiểu (s)",
+    "maxSec": "Thời gian tối đa (s)",
+    "save": "Lưu topology",
+    "saved": "Đã lưu topology",
+    "selectCamera": "Chọn camera từ danh sách",
+    "noCameras": "Chưa có camera nào. Hãy thêm camera trước.",
+    "needMoreCameras": "Cần ít nhất hai camera để cấu hình liền kề.",
+    "readonlyHint": "Chỉ admin và manager mới có thể chỉnh sửa topology.",
+    "maxSecError": "Thời gian tối đa phải lớn hơn thời gian tối thiểu"
   }
 }

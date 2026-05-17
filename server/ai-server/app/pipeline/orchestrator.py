@@ -215,9 +215,11 @@ class Orchestrator:
 
         for tp in tracked:
             appearance_vec = None
+            skeleton_vec = None
             for p in persons:
                 if p.get('bbox') and _iou(p['bbox'], tp.bbox) > 0.5:
                     appearance_vec = p.get('appearance_vec')
+                    skeleton_vec = p.get('skeleton_vec')
                     break
 
             event = TrackEvent(
@@ -226,6 +228,7 @@ class Orchestrator:
                 bbox=tp.bbox,
                 timestamp=timestamp,
                 appearance_vec=appearance_vec,
+                skeleton_vec=skeleton_vec,
                 face_embeddings=face_assignments.get(tp.local_track_id, []),
                 frame=None,
             )
