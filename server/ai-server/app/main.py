@@ -5,6 +5,7 @@ from fastapi_offline import FastAPIOffline
 
 from app.api.v1.endpoints import cameras as cameras_endpoint
 from app.api.v1.router import api_router
+from app.core.config import settings
 from app.pipeline.inference import load_all_models
 from app.pipeline.orchestrator import Orchestrator
 from app.storage.minio_client import init_buckets
@@ -35,7 +36,10 @@ def create_app() -> FastAPIOffline:
         cameras_endpoint.set_orchestrator(_orchestrator)
         loop = asyncio.get_event_loop()
         _orchestrator.start(loop)
-        logger.info('AI service ready')
+        logger.info(
+            'AI service ready — camera stats every %.1fs',
+            settings.camera_stats_interval_sec,
+        )
 
     @application.on_event('shutdown')
     async def shutdown() -> None:

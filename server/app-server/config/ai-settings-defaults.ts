@@ -2,8 +2,8 @@
 export const AI_SETTINGS_DEFAULTS = {
   enrollmentMinImages: 5,
   enrollmentMinEmbeddings: 3,
-  numInferenceWorkers: 4,
-  bodyTrackFps: 10,
+  numInferenceWorkers: 1,
+  bodyTrackFps: 5,
   faceRecogFps: 3,
   reidTimeoutSeconds: 30,
   reidSimilarityThreshold: 0.75,

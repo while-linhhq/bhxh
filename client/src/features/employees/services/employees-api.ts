@@ -1,9 +1,10 @@
 import { http } from '@/services/httpClient';
+import { asArray } from '@/utils/as-array';
 import type { Employee } from '../types/employee.types';
 
 export async function listEmployees(): Promise<Employee[]> {
   const { data } = await http.get('/api/employees');
-  return data.data;
+  return asArray<Employee>(data.data);
 }
 
 export async function getEmployee(id: string): Promise<Employee> {

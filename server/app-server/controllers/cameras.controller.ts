@@ -1,14 +1,92 @@
 import type { Request, Response } from 'express';
 
 import * as aiClient from '../services/ai-client.js';
+import {
+  addCameraStatsSseClient,
+  type CameraStatsSsePayload,
+} from '../services/camera-stats-sse.js';
 import * as camerasService from '../services/cameras.service.js';
+import { redis } from '../services/redis.js';
 import { AppError, asyncHandler } from '../utils/app-error.js';
 import { param } from '../utils/params.js';
 import { createCameraSchema, updateCameraSchema } from '../validators/camera.validator.js';
 
+const LIVE_CAMERA_STATS_KEY = 'bhxh:v1:live:camera_stats';
+
+function normalizeStatsPayload(raw: unknown): CameraStatsSsePayload | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as { cameras?: unknown; timestamp?: unknown };
+  if (!Array.isArray(obj.cameras)) return null;
+  return {
+    cameras: obj.cameras.map((row) => {
+      const r = row as Record<string, unknown>;
+      return {
+        camera_id: String(r.camera_id ?? ''),
+        capture_fps: Number(r.capture_fps) || 0,
+        inference_fps: Number(r.inference_fps) || 0,
+        alive: Boolean(r.alive),
+      };
+    }).filter((r) => r.camera_id),
+    timestamp: typeof obj.timestamp === 'number' ? obj.timestamp : Date.now() / 1000,
+  };
+}
+
+async function loadInitialCameraStats(): Promise<CameraStatsSsePayload | null> {
+  try {
+    const cached = await redis.get(LIVE_CAMERA_STATS_KEY);
+    if (cached) {
+      const parsed = normalizeStatsPayload(JSON.parse(cached));
+      if (parsed) return parsed;
+    }
+  } catch {
+    /* fall through */
+  }
+
+  try {
+    const ai = await aiClient.getCamerasStatus();
+    if (!ai.cameras?.length) return null;
+    return {
+      cameras: ai.cameras.map((c) => ({
+        camera_id: c.camera_id,
+        capture_fps: c.capture_fps ?? 0,
+        inference_fps: c.inference_fps ?? 0,
+        alive: c.alive,
+      })),
+      timestamp: Date.now() / 1000,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export const list = asyncHandler(async (_req: Request, res: Response) => {
-  const data = await camerasService.listCameras();
-  res.json({ success: true, data });
+  const cameras = await camerasService.listCameras();
+
+  // Merge with real AI-server status so isActive reflects actual pipeline state,
+  // not stale DB value (e.g. after AI server restart).
+  try {
+    const aiStatus = await aiClient.getCamerasStatus();
+    const aliveSet = new Set(
+      aiStatus.cameras.filter((c) => c.alive).map((c) => c.camera_id),
+    );
+
+    // Sync any stale DB flags in the background — fire-and-forget.
+    for (const cam of cameras) {
+      const reallyActive = aliveSet.has(cam.id);
+      if (cam.isActive !== reallyActive) {
+        camerasService.updateCamera(cam.id, { isActive: reallyActive }).catch(() => {});
+      }
+    }
+
+    const data = cameras.map((cam) => ({
+      ...cam,
+      isActive: aliveSet.has(cam.id),
+    }));
+    return res.json({ success: true, data });
+  } catch {
+    // AI server unreachable — return DB values as-is (graceful degradation)
+    return res.json({ success: true, data: cameras });
+  }
 });
 
 export const getOne = asyncHandler(async (req: Request, res: Response) => {
@@ -43,11 +121,25 @@ export const start = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const stop = asyncHandler(async (req: Request, res: Response) => {
-  await aiClient.stopCamera(param(req.params.id));
+  const id = param(req.params.id);
+  // Best-effort: even if AI server is down, mark camera inactive in DB
+  try {
+    await aiClient.stopCamera(id);
+  } catch {
+    /* AI server may already be stopped or unreachable — still update DB */
+  }
+  await camerasService.updateCamera(id, { isActive: false });
   res.json({ success: true });
 });
 
 export const status = asyncHandler(async (_req: Request, res: Response) => {
   const data = await aiClient.getCamerasStatus();
   res.json({ success: true, data });
+});
+
+/** SSE stream — camera FPS stats pushed from Redis (no polling). */
+export const statsStream = asyncHandler(async (req: Request, res: Response) => {
+  req.socket.setTimeout(0);
+  const initial = await loadInitialCameraStats();
+  addCameraStatsSseClient(res, initial);
 });

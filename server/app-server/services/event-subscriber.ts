@@ -4,12 +4,18 @@
  */
 import type { Server as SocketServer } from 'socket.io';
 
+import { broadcastCameraStats, type CameraStatsSsePayload } from './camera-stats-sse.js';
 import { redisSub } from './redis.js';
+import { logger } from '../utils/logger.js';
+
+const CHANNELS = ['checkin_event', 'stranger_alert', 'camera_stats'] as const;
 
 export async function startEventSubscriber(io: SocketServer): Promise<void> {
-  await redisSub.connect().catch(() => {});
+  if (redisSub.status !== 'ready') {
+    await redisSub.connect();
+  }
 
-  redisSub.subscribe('checkin_event', 'stranger_alert');
+  await redisSub.subscribe(...CHANNELS);
 
   redisSub.on('message', (channel: string, message: string) => {
     try {
@@ -23,6 +29,7 @@ export async function startEventSubscriber(io: SocketServer): Promise<void> {
           timestamp: data.timestamp,
           globalTrackId: data.global_track_id,
         });
+        return;
       }
 
       if (channel === 'stranger_alert') {
@@ -32,9 +39,24 @@ export async function startEventSubscriber(io: SocketServer): Promise<void> {
           globalTrackId: data.global_track_id,
           timestamp: data.timestamp,
         });
+        return;
       }
-    } catch {
-      // Malformed message — ignore
+
+      if (channel === 'camera_stats') {
+        if (!Array.isArray(data.cameras)) {
+          logger.warn({ channel }, 'camera_stats payload missing cameras array');
+          return;
+        }
+        const payload = {
+          cameras: data.cameras as CameraStatsSsePayload['cameras'],
+          timestamp: typeof data.timestamp === 'number' ? data.timestamp : Date.now() / 1000,
+        };
+        broadcastCameraStats(payload);
+      }
+    } catch (err) {
+      logger.warn({ err, channel }, 'Redis message parse/handle failed');
     }
   });
+
+  logger.info({ channels: CHANNELS }, 'Redis event subscriber ready');
 }

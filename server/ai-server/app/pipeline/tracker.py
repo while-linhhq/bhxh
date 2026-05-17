@@ -56,7 +56,9 @@ class CameraTracker:
             return []
 
         try:
-            tracks_np = self._tracker.update(yolo_boxes, img=frame)
+            # YOLO runs on GPU — ByteTrack/matching expects CPU tensors → numpy.
+            boxes_cpu = yolo_boxes.cpu() if hasattr(yolo_boxes, 'cpu') else yolo_boxes
+            tracks_np = self._tracker.update(boxes_cpu, img=frame)
             if tracks_np is None or tracks_np.size == 0:
                 return []
             if tracks_np.ndim == 1:

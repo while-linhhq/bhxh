@@ -1,5 +1,6 @@
 import type { FC } from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { FlaskConical } from 'lucide-react';
 
@@ -85,8 +86,14 @@ function EmployeePanel({ data }: { data: EnrollmentVerificationResponse }) {
 }
 
 export const EnrollmentVerificationView: FC = () => {
+  const [searchParams] = useSearchParams();
   const [employeeId, setEmployeeId] = useState('');
   const [files, setFiles] = useState<FileList | null>(null);
+
+  useEffect(() => {
+    const fromUrl = searchParams.get('employeeId');
+    if (fromUrl) setEmployeeId(fromUrl);
+  }, [searchParams]);
 
   const { data: employees = [], isLoading } = useQuery({
     queryKey: ['employees'],

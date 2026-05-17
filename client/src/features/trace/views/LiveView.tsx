@@ -7,11 +7,13 @@ import { Spinner } from '@/components/ui/spinner';
 import { getLiveView } from '../services/trace-api';
 
 export function LiveView() {
-  const { data: active = [], isLoading, dataUpdatedAt } = useQuery({
+  const { data, isLoading, dataUpdatedAt } = useQuery({
     queryKey: ['trace-live'],
     queryFn: getLiveView,
     refetchInterval: 10_000,
   });
+
+  const active = Array.isArray(data) ? data : [];
 
   if (isLoading) return <div className="flex justify-center py-20"><Spinner size="lg" /></div>;
 

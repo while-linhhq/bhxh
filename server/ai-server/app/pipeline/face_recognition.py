@@ -25,7 +25,15 @@ def load_model(providers: list[str] | None = None) -> None:
         from insightface.app import FaceAnalysis
 
         if providers is None:
-            providers = ['CUDAExecutionProvider', 'CPUExecutionProvider']
+            # EXHAUSTIVE cuDNN search spikes VRAM and can freeze the GPU on first inference.
+            cuda_opts = {
+                'device_id': 0,
+                'cudnn_conv_algo_search': 'HEURISTIC',
+            }
+            providers = [
+                ('CUDAExecutionProvider', cuda_opts),
+                'CPUExecutionProvider',
+            ]
 
         _app = FaceAnalysis(name='buffalo_l', providers=providers)
         _app.prepare(ctx_id=0, det_size=(640, 640))

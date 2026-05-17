@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { disconnectSocket } from '@/services/socket';
+
 export interface AuthUser {
   id: string;
   username: string;
@@ -33,6 +35,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: () => {
+        disconnectSocket();
         localStorage.removeItem('access_token');
         localStorage.removeItem('refresh_token');
         set({ user: null, accessToken: null, refreshToken: null });

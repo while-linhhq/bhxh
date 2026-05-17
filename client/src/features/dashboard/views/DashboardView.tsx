@@ -1,27 +1,105 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { Users, ClockArrowUp, Camera, UserX, CheckCircle, AlertTriangle } from 'lucide-react';
+import { Users, ClockArrowUp, Camera as CameraIcon, UserX, CheckCircle, AlertTriangle } from 'lucide-react';
 import { StatCard } from '@/components/ui/stat-card';
 import { Badge } from '@/components/ui/badge';
+import { DataTable, type Column } from '@/components/ui/data-table';
 import { todayAttendance } from '@/features/attendance/services/attendance-api';
+import type { AttendanceRecord } from '@/features/attendance/types/attendance.types';
 import { listCameras } from '@/features/cameras/services/cameras-api';
+import type { Camera } from '@/features/cameras/types/camera.types';
 import { listEmployees } from '@/features/employees/services/employees-api';
-import { useRealtime } from '../hooks/use-realtime';
+import type { Employee } from '@/features/employees/types/employee.types';
+import { asArray } from '@/utils/as-array';
 import { useDashboardStore } from '../store/dashboard-store';
 
-export function DashboardView() {
-  useRealtime();
+function formatFps(value: number | undefined, show: boolean): string {
+  if (!show) return '—';
+  if (value === undefined || Number.isNaN(value)) return '—';
+  return value.toFixed(1);
+}
 
-  const { recentCheckins, strangerAlerts } = useDashboardStore();
+type CameraRow = Camera & {
+  captureFps?: number;
+  inferenceFps?: number;
+  pipelineAlive: boolean;
+};
+
+export function DashboardView() {
+  const { recentCheckins, strangerAlerts, cameraStats } = useDashboardStore();
   const today = format(new Date(), 'yyyy-MM-dd');
 
-  const { data: todayRec } = useQuery({ queryKey: ['attendance', today], queryFn: () => todayAttendance() });
-  const { data: cameras = [] } = useQuery({ queryKey: ['cameras'], queryFn: listCameras });
+  const { data: todayRec } = useQuery({
+    queryKey: ['attendance', 'today', today],
+    queryFn: () => todayAttendance(),
+  });
+  const { data: cameras = [], isLoading: camerasLoading } = useQuery({
+    queryKey: ['cameras'],
+    queryFn: listCameras,
+  });
+  const cameraList = asArray<Camera>(cameras);
   const { data: employees = [] } = useQuery({ queryKey: ['employees'], queryFn: listEmployees });
+  const employeeList = asArray<Employee>(employees);
 
-  const presentCount = todayRec?.data.filter((r) => r.status === 'present').length ?? 0;
-  const activeCameras = cameras.filter((c) => c.isActive).length;
-  const enrolledEmployees = employees.filter((e) => e.enrollmentStatus === 'enrolled').length;
+  const todayRows = useMemo(
+    () => asArray<AttendanceRecord>(todayRec?.data),
+    [todayRec],
+  );
+  const presentCount = todayRows.filter((r) => r.status === 'present').length;
+  const activeCameras = cameraList.filter((c) => c.isActive).length;
+  const enrolledEmployees = employeeList.filter((e) => e.enrollmentStatus === 'enrolled').length;
+
+  const cameraRows: CameraRow[] = useMemo(
+    () =>
+      cameraList.map((cam) => {
+        const stat = cameraStats[cam.id];
+        return {
+          ...cam,
+          captureFps: stat?.captureFps,
+          inferenceFps: stat?.inferenceFps,
+          pipelineAlive: stat?.alive ?? false,
+        };
+      }),
+    [cameraList, cameraStats],
+  );
+
+  const cameraColumns: Column<CameraRow>[] = [
+    { key: 'id', header: 'Mã', width: '90px' },
+    { key: 'name', header: 'Tên camera' },
+    {
+      key: 'location',
+      header: 'Vị trí',
+      render: (r) => r.location ?? r.zone ?? '—',
+    },
+    {
+      key: 'isActive',
+      header: 'Trạng thái',
+      render: (r) => (
+        <Badge variant={r.isActive ? 'enrolled' : 'absent'}>
+          {r.isActive ? 'Đang chạy' : 'Dừng'}
+        </Badge>
+      ),
+    },
+    {
+      key: 'captureFps',
+      header: 'Capture FPS',
+      render: (r) => (
+        <span className="font-mono text-sm tabular-nums">
+          {formatFps(r.captureFps, r.isActive)}
+        </span>
+      ),
+    },
+    {
+      key: 'inferenceFps',
+      header: 'Inference FPS',
+      render: (r) => (
+        <span className="font-mono text-sm tabular-nums">
+          {formatFps(r.inferenceFps, r.isActive)}
+        </span>
+      ),
+    },
+  ];
 
   return (
     <div>
@@ -31,18 +109,17 @@ export function DashboardView() {
       </div>
 
       <div className="px-6">
-        {/* Stats row */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <StatCard
             title="Có mặt hôm nay"
             value={presentCount}
             icon={<ClockArrowUp size={22} className="text-primary-700" />}
             iconBgClass="bg-primary-100"
-            subtitle={`/ ${todayRec?.data.length ?? 0} đã ghi nhận`}
+            subtitle={`/ ${todayRows.length} đã ghi nhận`}
           />
           <StatCard
             title="Tổng nhân viên"
-            value={employees.length}
+            value={employeeList.length}
             icon={<Users size={22} className="text-success-600" />}
             iconBgClass="bg-success-500/10"
             subtitle={`${enrolledEmployees} đã đăng ký khuôn mặt`}
@@ -50,9 +127,9 @@ export function DashboardView() {
           <StatCard
             title="Camera hoạt động"
             value={activeCameras}
-            icon={<Camera size={22} className="text-accent-600" />}
+            icon={<CameraIcon size={22} className="text-accent-600" />}
             iconBgClass="bg-accent-500/10"
-            subtitle={`/ ${cameras.length} camera`}
+            subtitle={`/ ${cameraList.length} camera`}
           />
           <StatCard
             title="Cảnh báo người lạ"
@@ -62,8 +139,22 @@ export function DashboardView() {
           />
         </div>
 
+        <div className="card overflow-hidden mb-6">
+          <div className="px-4 py-3 border-b border-neutral-100 flex items-center gap-2">
+            <CameraIcon size={16} className="text-accent-600" />
+            <span className="font-semibold text-sm text-neutral-800">Camera — FPS realtime</span>
+            <span className="ml-auto text-xs text-neutral-400">Realtime</span>
+          </div>
+          <DataTable
+            columns={cameraColumns}
+            data={cameraRows}
+            isLoading={camerasLoading}
+            rowKey={(r) => r.id}
+            emptyMessage="Chưa có camera nào. Thêm camera trong mục Quản lý camera."
+          />
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Recent check-ins */}
           <div className="card overflow-hidden">
             <div className="px-4 py-3 border-b border-neutral-100 flex items-center gap-2">
               <CheckCircle size={16} className="text-success-600" />
@@ -90,7 +181,6 @@ export function DashboardView() {
             </div>
           </div>
 
-          {/* Stranger alerts */}
           <div className="card overflow-hidden">
             <div className="px-4 py-3 border-b border-neutral-100 flex items-center gap-2">
               <AlertTriangle size={16} className="text-accent-500" />

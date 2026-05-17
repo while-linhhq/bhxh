@@ -1,8 +1,18 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Always load server/ai-server/.env regardless of process cwd (uvicorn may start elsewhere).
+_AI_SERVER_ROOT = Path(__file__).resolve().parents[2]
+_ENV_FILE = _AI_SERVER_ROOT / '.env'
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file='.env', extra='ignore')
+    model_config = SettingsConfigDict(
+        env_file=_ENV_FILE,
+        env_file_encoding='utf-8',
+        extra='ignore',
+    )
 
     app_name: str = 'AI Service'
 
@@ -28,10 +38,23 @@ class Settings(BaseSettings):
     # CUDA
     cuda_visible_devices: str = '0'
 
-    # Inference config
-    num_inference_workers: int = 4
-    body_track_fps: int = 10
-    face_recog_fps: int = 3
+    # RTSP / FFmpeg (OpenCV VideoCapture). Pipe-separated key;value pairs.
+    # loglevel;quiet suppresses HEVC "Could not find ref with POC" stderr spam on mid-GOP join.
+    rtsp_ffmpeg_options: str = (
+        'rtsp_transport;tcp|stimeout;5000000|fflags;+discardcorrupt|err_detect;ignore_err|loglevel;quiet'
+    )
+    # After connect, discard N reads so decoder catches an IDR keyframe (HEVC needs this).
+    rtsp_post_connect_flush_frames: int = 45
+
+    # Inference — INFERENCE_MAX_WIDTH=0 keeps full RTSP resolution for AI (higher RAM use).
+    inference_max_width: int = 0
+
+    # Dashboard camera stats publish interval (seconds) — SSE ~1 event per interval
+    camera_stats_interval_sec: float = 5.0
+
+    num_inference_workers: int = 1
+    body_track_fps: int = 5
+    face_recog_fps: int = 2
     reid_timeout_seconds: int = 30
     reid_similarity_threshold: float = 0.75
     face_match_threshold: float = 0.65

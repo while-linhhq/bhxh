@@ -3,9 +3,9 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import swaggerJsdoc from 'swagger-jsdoc';
 import swaggerUi from 'swagger-ui-express';
 
+import { createSwaggerSpec } from './config/swagger.js';
 import { errorHandler } from './middlewares/error-handler.js';
 
 // Routes
@@ -19,20 +19,6 @@ import settingsRoutes from './routes/settings.js';
 
 import { env } from './config/env.js';
 import { getSettingsSnapshot } from './services/settings-cache.js';
-
-const swaggerSpec = swaggerJsdoc({
-  definition: {
-    openapi: '3.0.0',
-    info: { title: 'BHXH Camera App Server API', version: '1.0.0' },
-    components: {
-      securitySchemes: {
-        bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
-      },
-    },
-    security: [{ bearerAuth: [] }],
-  },
-  apis: ['./routes/*.ts'],
-});
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -71,6 +57,10 @@ export function createApp() {
     }),
   );
   app.use(express.json({ limit: '10mb' }));
+  const swaggerSpec = createSwaggerSpec();
+  app.get('/api-docs.json', (_req, res) => {
+    res.json(swaggerSpec);
+  });
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
   // Routes

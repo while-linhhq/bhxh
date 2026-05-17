@@ -72,7 +72,14 @@ export async function stopCamera(cameraId: string): Promise<void> {
   await aiHttp.post(`/internal/cameras/${cameraId}/stop`);
 }
 
-export async function getCamerasStatus(): Promise<{ cameras: Array<{ camera_id: string; alive: boolean }> }> {
-  const { data } = await aiHttp.get('/internal/cameras/status');
+export interface CameraPipelineStatus {
+  camera_id: string;
+  alive: boolean;
+  capture_fps?: number;
+  inference_fps?: number;
+}
+
+export async function getCamerasStatus(): Promise<{ cameras: CameraPipelineStatus[] }> {
+  const { data } = await aiHttp.get<{ cameras: CameraPipelineStatus[] }>('/internal/cameras/status');
   return data;
 }

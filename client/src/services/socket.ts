@@ -14,9 +14,16 @@ export function getSocket(): Socket {
   return socket;
 }
 
+const DASHBOARD_ROOMS = ['attendance_room', 'security_room'] as const;
+
 export function connectSocket(): void {
   const s = getSocket();
-  if (!s.connected) s.connect();
+  if (s.connected) {
+    joinDashboardRooms();
+    return;
+  }
+  s.once('connect', joinDashboardRooms);
+  s.connect();
 }
 
 export function disconnectSocket(): void {
@@ -25,4 +32,11 @@ export function disconnectSocket(): void {
 
 export function joinRoom(room: string): void {
   getSocket().emit('join', room);
+}
+
+/** Join all dashboard rooms — call on socket `connect` / `reconnect`, not before. */
+export function joinDashboardRooms(): void {
+  for (const room of DASHBOARD_ROOMS) {
+    joinRoom(room);
+  }
 }

@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Play, Square, MapPin } from 'lucide-react';
+import { Plus, Play, Square, MapPin, Pencil, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { toast } from 'sonner';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import { Badge } from '@/components/ui/badge';
 import { Modal } from '@/components/ui/modal';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAuthStore } from '@/features/auth/store/auth-store';
+import { canControlCameraStream, canManageCameras } from '@/utils/roles';
 import type { Camera } from '../types/camera.types';
 import * as api from '../services/cameras-api';
 
@@ -19,17 +23,94 @@ const createSchema = z.object({
 });
 type CreateForm = z.infer<typeof createSchema>;
 
+const updateSchema = z.object({
+  name: z.string().min(2).max(64),
+  rtspUrl: z.string().min(1),
+  location: z.string().optional(),
+  zone: z.string().optional(),
+});
+type UpdateForm = z.infer<typeof updateSchema>;
+
 export function CameraListView() {
   const qc = useQueryClient();
+  const role = useAuthStore((s) => s.user?.role);
+  const manage = canManageCameras(role);
+  const controlStream = canControlCameraStream(role);
+
   const [showCreate, setShowCreate] = useState(false);
+  const [editTarget, setEditTarget] = useState<Camera | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Camera | null>(null);
 
   const { data: cameras = [], isLoading } = useQuery({ queryKey: ['cameras'], queryFn: api.listCameras });
 
-  const startMutation = useMutation({ mutationFn: api.startCamera, onSuccess: () => qc.invalidateQueries({ queryKey: ['cameras'] }) });
-  const stopMutation = useMutation({ mutationFn: api.stopCamera, onSuccess: () => qc.invalidateQueries({ queryKey: ['cameras'] }) });
-  const createMutation = useMutation({ mutationFn: api.createCamera, onSuccess: () => { qc.invalidateQueries({ queryKey: ['cameras'] }); setShowCreate(false); } });
+  const startMutation = useMutation({
+    mutationFn: api.startCamera,
+    onSuccess: () => {
+      toast.success('Đã bắt đầu chạy camera');
+      qc.invalidateQueries({ queryKey: ['cameras'] });
+    },
+    onError: (err: Error) =>
+      toast.error(`Không thể bật camera: ${err.message}`),
+  });
+  const stopMutation = useMutation({
+    mutationFn: api.stopCamera,
+    onSuccess: () => {
+      toast.success('Đã dừng camera');
+      qc.invalidateQueries({ queryKey: ['cameras'] });
+    },
+    onError: (err: Error) =>
+      toast.error(`Không thể dừng camera: ${err.message}`),
+  });
+  const createMutation = useMutation({
+    mutationFn: api.createCamera,
+    onSuccess: () => {
+      toast.success('Đã thêm camera');
+      qc.invalidateQueries({ queryKey: ['cameras'] });
+      setShowCreate(false);
+    },
+    onError: (err: Error) => toast.error(`Lỗi: ${err.message}`),
+  });
+  const updateMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: api.UpdateCameraPayload }) =>
+      api.updateCamera(id, payload),
+    onSuccess: () => {
+      toast.success('Đã cập nhật camera');
+      qc.invalidateQueries({ queryKey: ['cameras'] });
+      setEditTarget(null);
+    },
+    onError: (err: Error) => toast.error(`Lỗi: ${err.message}`),
+  });
+  const deleteMutation = useMutation({
+    mutationFn: async (cam: Camera) => {
+      if (cam.isActive) {
+        try {
+          await api.stopCamera(cam.id);
+        } catch {
+          /* stream may already be stopped */
+        }
+      }
+      await api.deleteCamera(cam.id);
+    },
+    onSuccess: () => {
+      toast.success('Đã xoá camera');
+      qc.invalidateQueries({ queryKey: ['cameras'] });
+      setDeleteTarget(null);
+    },
+    onError: (err: Error) => toast.error(`Lỗi: ${err.message}`),
+  });
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<CreateForm>({ resolver: zodResolver(createSchema) });
+  const createForm = useForm<CreateForm>({ resolver: zodResolver(createSchema) });
+  const updateForm = useForm<UpdateForm>({ resolver: zodResolver(updateSchema) });
+
+  const openEdit = (cam: Camera) => {
+    setEditTarget(cam);
+    updateForm.reset({
+      name: cam.name,
+      rtspUrl: cam.rtspUrl,
+      location: cam.location ?? '',
+      zone: cam.zone ?? '',
+    });
+  };
 
   const COLUMNS: Column<Camera>[] = [
     { key: 'id', header: 'ID Camera', width: '140px', render: (r) => <code className="text-xs bg-neutral-100 px-1 py-0.5 rounded">{r.id}</code> },
@@ -41,25 +122,40 @@ export function CameraListView() {
     { key: 'zone', header: 'Khu vực', render: (r) => r.zone ?? '—' },
     { key: 'isActive', header: 'Trạng thái', render: (r) => <Badge variant={r.isActive ? 'active' : 'inactive'}>{r.isActive ? 'Đang chạy' : 'Tắt'}</Badge> },
     {
-      key: 'actions', header: 'Thao tác',
+      key: 'actions',
+      header: 'Thao tác',
       render: (r) => (
         <div className="flex gap-1">
-          <button
-            className="btn-icon text-success-600"
-            title="Bật camera"
-            disabled={startMutation.isPending}
-            onClick={() => startMutation.mutate(r.id)}
-          >
-            <Play size={15} />
-          </button>
-          <button
-            className="btn-icon text-danger-600"
-            title="Tắt camera"
-            disabled={stopMutation.isPending}
-            onClick={() => stopMutation.mutate(r.id)}
-          >
-            <Square size={15} />
-          </button>
+          {controlStream && (
+            <>
+              <button
+                className="btn-icon text-success-600"
+                title="Bật camera"
+                disabled={startMutation.isPending || r.isActive}
+                onClick={() => startMutation.mutate(r.id)}
+              >
+                <Play size={15} />
+              </button>
+              <button
+                className="btn-icon text-danger-600"
+                title="Tắt camera"
+                disabled={stopMutation.isPending || !r.isActive}
+                onClick={() => stopMutation.mutate(r.id)}
+              >
+                <Square size={15} />
+              </button>
+            </>
+          )}
+          {manage && (
+            <>
+              <button className="btn-icon" title="Sửa" onClick={() => openEdit(r)}>
+                <Pencil size={15} />
+              </button>
+              <button className="btn-icon text-danger-600" title="Vô hiệu hóa" onClick={() => setDeleteTarget(r)}>
+                <Trash2 size={15} />
+              </button>
+            </>
+          )}
         </div>
       ),
     },
@@ -69,9 +165,11 @@ export function CameraListView() {
     <div>
       <div className="page-header flex items-center justify-between">
         <h1 className="page-title">Quản lý camera</h1>
-        <button className="btn-primary btn-sm" onClick={() => { reset(); setShowCreate(true); }}>
-          <Plus size={15} /> Thêm camera
-        </button>
+        {manage && (
+          <button className="btn-primary btn-sm" onClick={() => { createForm.reset(); setShowCreate(true); }}>
+            <Plus size={15} /> Thêm camera
+          </button>
+        )}
       </div>
 
       <div className="px-6">
@@ -81,36 +179,88 @@ export function CameraListView() {
       </div>
 
       <Modal isOpen={showCreate} onClose={() => setShowCreate(false)} title="Thêm camera mới">
-        <form onSubmit={handleSubmit((d) => createMutation.mutate(d))} className="space-y-4">
+        <form onSubmit={createForm.handleSubmit((d) => createMutation.mutate(d))} className="space-y-4">
           <div>
             <label className="form-label">ID Camera *</label>
-            <input {...register('id')} className="form-input" placeholder="vd: cam_entrance" />
-            {errors.id && <p className="text-xs text-danger-600 mt-1">ID phải là chữ thường, số, _ hoặc - (3-32 ký tự)</p>}
+            <input {...createForm.register('id')} className="form-input" placeholder="vd: cam_entrance" />
+            {createForm.formState.errors.id && <p className="text-xs text-danger-600 mt-1">ID phải là chữ thường, số, _ hoặc - (3-32 ký tự)</p>}
           </div>
           <div>
             <label className="form-label">Tên hiển thị *</label>
-            <input {...register('name')} className="form-input" placeholder="Camera cổng chính" />
+            <input {...createForm.register('name')} className="form-input" placeholder="Camera cổng chính" />
           </div>
           <div>
             <label className="form-label">RTSP URL *</label>
-            <input {...register('rtspUrl')} className="form-input" placeholder="rtsp://..." />
+            <input {...createForm.register('rtspUrl')} className="form-input" placeholder="rtsp://..." />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="form-label">Vị trí</label>
-              <input {...register('location')} className="form-input" placeholder="Tầng 1, cổng A" />
+              <input {...createForm.register('location')} className="form-input" placeholder="Tầng 1, cổng A" />
             </div>
             <div>
               <label className="form-label">Khu vực</label>
-              <input {...register('zone')} className="form-input" placeholder="entrance, office…" />
+              <input {...createForm.register('zone')} className="form-input" placeholder="entrance, office…" />
             </div>
           </div>
           <div className="flex gap-3 pt-2">
             <button type="button" className="btn-secondary flex-1" onClick={() => setShowCreate(false)}>Hủy</button>
-            <button type="submit" className="btn-primary flex-1 justify-center">Lưu</button>
+            <button type="submit" className="btn-primary flex-1 justify-center" disabled={createMutation.isPending}>Lưu</button>
           </div>
         </form>
       </Modal>
+
+      <Modal isOpen={!!editTarget} onClose={() => setEditTarget(null)} title={`Sửa camera: ${editTarget?.id ?? ''}`}>
+        <form
+          onSubmit={updateForm.handleSubmit((d) => {
+            if (!editTarget) return;
+            updateMutation.mutate({
+              id: editTarget.id,
+              payload: {
+                name: d.name,
+                rtspUrl: d.rtspUrl,
+                location: d.location || undefined,
+                zone: d.zone || undefined,
+              },
+            });
+          })}
+          className="space-y-4"
+        >
+          <div>
+            <label className="form-label">Tên hiển thị *</label>
+            <input {...updateForm.register('name')} className="form-input" />
+          </div>
+          <div>
+            <label className="form-label">RTSP URL *</label>
+            <input {...updateForm.register('rtspUrl')} className="form-input" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="form-label">Vị trí</label>
+              <input {...updateForm.register('location')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Khu vực</label>
+              <input {...updateForm.register('zone')} className="form-input" />
+            </div>
+          </div>
+          <div className="flex gap-3 pt-2">
+            <button type="button" className="btn-secondary flex-1" onClick={() => setEditTarget(null)}>Hủy</button>
+            <button type="submit" className="btn-primary flex-1 justify-center" disabled={updateMutation.isPending}>Cập nhật</button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        title="Vô hiệu hóa camera"
+        message={<>Xác nhận vô hiệu hóa camera <strong>{deleteTarget?.name}</strong> ({deleteTarget?.id})? Luồng AI sẽ dừng nếu đang chạy.</>}
+        confirmLabel="Vô hiệu hóa"
+        danger
+        isLoading={deleteMutation.isPending}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
+      />
     </div>
   );
 }

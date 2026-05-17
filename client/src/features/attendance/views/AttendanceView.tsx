@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import { Badge } from '@/components/ui/badge';
+import { asArray } from '@/utils/as-array';
 import type { AttendanceRecord } from '../types/attendance.types';
 import * as api from '../services/attendance-api';
 
@@ -22,10 +23,11 @@ export function AttendanceView() {
   const today = format(new Date(), 'yyyy-MM-dd');
   const [date, setDate] = useState(today);
 
-  const { data: records = [], isLoading } = useQuery({
-    queryKey: ['attendance', date],
+  const { data, isLoading } = useQuery({
+    queryKey: ['attendance', 'list', date],
     queryFn: () => api.listAttendance({ date }),
   });
+  const records = useMemo(() => asArray<AttendanceRecord>(data), [data]);
 
   const COLUMNS: Column<AttendanceRecord>[] = [
     { key: 'employeeId', header: 'Mã NV', width: '90px' },

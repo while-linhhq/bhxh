@@ -5,7 +5,8 @@ import {
   Users,
   ClockArrowUp,
   Camera,
-  Route,
+  MapPinned,
+  Radio,
   UserX,
   FileBarChart2,
   LogOut,
@@ -23,6 +24,8 @@ interface NavItem {
   label: string;
   icon: React.ReactNode;
   roles?: string[];
+  /** Exact path match — required for /trace so it does not stay active on /trace/live */
+  end?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -31,8 +34,8 @@ const NAV_ITEMS: NavItem[] = [
   { to: PATHS.enrollmentVerify, label: 'Kiểm tra đăng ký', icon: <FlaskConical size={18} />, roles: ['admin', 'manager'] },
   { to: PATHS.attendance, label: 'Chấm công', icon: <ClockArrowUp size={18} /> },
   { to: PATHS.cameras, label: 'Camera', icon: <Camera size={18} />, roles: ['admin', 'manager'] },
-  { to: PATHS.traceLive, label: 'Đang hiện diện', icon: <Route size={18} /> },
-  { to: PATHS.trace, label: 'Tra cứu hành trình', icon: <Route size={18} /> },
+  { to: PATHS.traceLive, label: 'Đang hiện diện', icon: <Radio size={18} />, end: true },
+  { to: PATHS.trace, label: 'Tra cứu hành trình', icon: <MapPinned size={18} />, end: true },
   { to: PATHS.strangers, label: 'Người lạ', icon: <UserX size={18} /> },
   { to: PATHS.reports, label: 'Báo cáo', icon: <FileBarChart2 size={18} />, roles: ['admin', 'manager'] },
   { to: PATHS.settings, label: 'Cấu hình', icon: <Settings size={18} />, roles: ['admin'] },
@@ -62,6 +65,7 @@ export const AppSidebar: FC = () => {
           <NavLink
             key={item.to}
             to={item.to}
+            end={item.end ?? false}
             className={({ isActive }) => cn('sidebar-link', isActive && 'active')}
           >
             {item.icon}

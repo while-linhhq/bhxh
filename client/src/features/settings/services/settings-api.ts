@@ -29,7 +29,7 @@ export interface AdminSettingRow {
 
 export async function listAdminSettings(): Promise<AdminSettingRow[]> {
   const { data } = await http.get<{ success: boolean; data: AdminSettingRow[] }>('/api/settings');
-  return data.data;
+  return Array.isArray(data.data) ? data.data : [];
 }
 
 export async function patchAdminSettings(
@@ -39,5 +39,5 @@ export async function patchAdminSettings(
     '/api/settings',
     body,
   );
-  return data.data;
+  return Array.isArray(data.data) ? data.data : [];
 }

@@ -22,8 +22,8 @@ export function initSocket(server: HttpServer): SocketServer {
 
   io.on('connection', (socket) => {
     socket.on('join', (room: string) => {
-      if (['attendance_room', 'security_room'].includes(room)) {
-        socket.join(room);
+      if (['attendance_room', 'security_room', 'camera_room'].includes(room)) {
+        void socket.join(room);
       }
     });
   });
