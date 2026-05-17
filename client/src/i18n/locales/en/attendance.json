@@ -1,0 +1,18 @@
+{
+  "title": "Attendance",
+  "summary": {
+    "total": "Total",
+    "present": "Present",
+    "late": "Late"
+  },
+  "columns": {
+    "employeeId": "Employee ID",
+    "fullName": "Full name",
+    "department": "Department",
+    "checkIn": "Check-in",
+    "checkOut": "Check-out",
+    "duration": "Duration",
+    "cameraIn": "Entry camera"
+  },
+  "empty": "No attendance data for this date"
+}

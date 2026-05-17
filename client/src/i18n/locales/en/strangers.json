@@ -1,0 +1,13 @@
+{
+  "title": "Strangers & alerts",
+  "tabs": {
+    "today": "Strangers today",
+    "longStay": "Long stay alerts (>10 min)"
+  },
+  "columns": {
+    "subjectId": "Subject ID",
+    "camera": "Camera",
+    "time": "Time",
+    "duration": "Duration"
+  }
+}

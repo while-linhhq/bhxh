@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { FlaskConical } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import { listEmployees } from '@/features/employees/services/employees-api';
 import { Badge } from '@/components/ui/badge';
@@ -11,19 +12,28 @@ import { Spinner } from '@/components/ui/spinner';
 import { runEnrollmentVerification } from '../services/enrollment-verification-api';
 import type { EnrollmentVerificationResponse, VerifyImageRow } from '../types/enrollment-verification.types';
 
-function scoreAsPercent(score: number): string {
-  if (!Number.isFinite(score)) return '—';
+function scoreAsPercent(score: number, dash: string): string {
+  if (!Number.isFinite(score)) return dash;
   const s = Math.abs(score) <= 1 ? score * 100 : score;
   return `${s.toFixed(1)}%`;
 }
 
 function ResultRow({ row }: { row: VerifyImageRow }) {
+  const { t } = useTranslation(['enrollment', 'common']);
+  const dash = t('common:dash');
+
   if (!row.ok) {
+    const errorMsg =
+      row.error === 'NO_FACE'
+        ? t('enrollment:errorNoFace')
+        : row.error === 'UNREADABLE_IMAGE'
+          ? t('enrollment:errorUnreadable')
+          : row.error;
     return (
       <tr className="border-b border-neutral-100">
         <td className="py-2 pr-2 font-mono text-xs">{row.filename}</td>
         <td colSpan={5} className="py-2 text-sm text-danger-600">
-          {row.error === 'NO_FACE' ? 'Không phát hiện khuôn mặt đạt chất lượng' : row.error === 'UNREADABLE_IMAGE' ? 'Không đọc được ảnh' : row.error}
+          {errorMsg}
         </td>
       </tr>
     );
@@ -33,34 +43,38 @@ function ResultRow({ row }: { row: VerifyImageRow }) {
   return (
     <tr className="border-b border-neutral-100 align-top">
       <td className="py-2 pr-2 font-mono text-xs break-all">{row.filename}</td>
-      <td className="py-2 text-sm">{row.facesDetected ?? '—'}</td>
-      <td className="py-2 text-sm">{scoreAsPercent(row.bestFaceQuality ?? 0)}</td>
+      <td className="py-2 text-sm">{row.facesDetected ?? t('common:dash')}</td>
+      <td className="py-2 text-sm">{scoreAsPercent(row.bestFaceQuality ?? 0, dash)}</td>
       <td className="py-2 text-sm">
         {top ? (
           <>
             <span className="font-mono text-xs">{top.identityId}</span>
-            <div className="text-neutral-600">Điểm Qdrant: {scoreAsPercent(top.score)}</div>
+            <div className="text-neutral-600">
+              {t('enrollment:qdrantScore', { score: scoreAsPercent(top.score, dash) })}
+            </div>
           </>
         ) : (
-          '—'
+          t('common:dash')
         )}
       </td>
       <td className="py-2 text-sm space-y-1">
         <div>
-          Top1 đúng NV:{' '}
+          {t('enrollment:top1Match')}{' '}
           <Badge variant={row.expectedIsQdrantTop1 ? 'active' : 'inactive'}>
-            {row.expectedIsQdrantTop1 ? 'Có' : 'Không'}
+            {row.expectedIsQdrantTop1 ? t('common:status.yes') : t('common:status.no')}
           </Badge>
         </div>
         {row.expectedEmployeeRank != null && (
-          <div className="text-neutral-600 text-xs">Hạng NV trong top5: {row.expectedEmployeeRank}</div>
+          <div className="text-neutral-600 text-xs">
+            {t('enrollment:rankInTop5', { rank: row.expectedEmployeeRank })}
+          </div>
         )}
         <div>
-          Cosine vs embedding đã đăng ký:{' '}
+          {t('enrollment:cosineVsEnrolled')}{' '}
           {row.enrolledTemplatePresent && cos != null ? (
-            <strong>{scoreAsPercent(cos)}</strong>
+            <strong>{scoreAsPercent(cos, dash)}</strong>
           ) : (
-            <span className="text-neutral-500">Không có vector trong Qdrant</span>
+            <span className="text-neutral-500">{t('enrollment:noQdrantVector')}</span>
           )}
         </div>
       </td>
@@ -69,23 +83,47 @@ function ResultRow({ row }: { row: VerifyImageRow }) {
 }
 
 function EmployeePanel({ data }: { data: EnrollmentVerificationResponse }) {
+  const { t, i18n } = useTranslation(['enrollment', 'common']);
   const e = data.employee;
+  const locale = i18n.language === 'vi' ? 'vi-VN' : 'en-US';
+
   return (
     <div className="rounded-lg border border-neutral-200 bg-white p-4 mb-6">
-      <h3 className="text-sm font-semibold text-primary-800 mb-3">Thông tin nhân viên</h3>
+      <h3 className="text-sm font-semibold text-primary-800 mb-3">{t('enrollment:employeeInfo')}</h3>
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
-        <div><dt className="text-neutral-500">Mã NV</dt><dd className="font-mono font-medium">{e.id}</dd></div>
-        <div><dt className="text-neutral-500">Họ tên</dt><dd className="font-medium">{e.fullName}</dd></div>
-        <div><dt className="text-neutral-500">Phòng ban</dt><dd>{e.department ?? '—'}</dd></div>
-        <div><dt className="text-neutral-500">Chức vụ</dt><dd>{e.position ?? '—'}</dd></div>
-        <div><dt className="text-neutral-500">Trạng thái đăng ký</dt><dd><Badge variant={e.enrollmentStatus}>{e.enrollmentStatus}</Badge></dd></div>
-        <div><dt className="text-neutral-500">Đăng ký lúc</dt><dd>{e.enrolledAt ? new Date(e.enrolledAt).toLocaleString('vi-VN') : '—'}</dd></div>
+        <div>
+          <dt className="text-neutral-500">{t('enrollment:employeeId')}</dt>
+          <dd className="font-mono font-medium">{e.id}</dd>
+        </div>
+        <div>
+          <dt className="text-neutral-500">{t('enrollment:fullName')}</dt>
+          <dd className="font-medium">{e.fullName}</dd>
+        </div>
+        <div>
+          <dt className="text-neutral-500">{t('enrollment:department')}</dt>
+          <dd>{e.department ?? t('common:dash')}</dd>
+        </div>
+        <div>
+          <dt className="text-neutral-500">{t('enrollment:position')}</dt>
+          <dd>{e.position ?? t('common:dash')}</dd>
+        </div>
+        <div>
+          <dt className="text-neutral-500">{t('enrollment:enrollmentStatus')}</dt>
+          <dd>
+            <Badge variant={e.enrollmentStatus}>{t(`common:status.${e.enrollmentStatus}`)}</Badge>
+          </dd>
+        </div>
+        <div>
+          <dt className="text-neutral-500">{t('enrollment:enrolledAt')}</dt>
+          <dd>{e.enrolledAt ? new Date(e.enrolledAt).toLocaleString(locale) : t('common:dash')}</dd>
+        </div>
       </dl>
     </div>
   );
 }
 
 export const EnrollmentVerificationView: FC = () => {
+  const { t } = useTranslation(['enrollment', 'common']);
   const [searchParams] = useSearchParams();
   const [employeeId, setEmployeeId] = useState('');
   const [files, setFiles] = useState<FileList | null>(null);
@@ -119,16 +157,14 @@ export const EnrollmentVerificationView: FC = () => {
       <div className="page-header mb-6">
         <h1 className="page-title flex items-center gap-2">
           <FlaskConical size={22} className="text-primary-700" />
-          Kiểm tra đăng ký
+          {t('enrollment:title')}
         </h1>
-        <p className="text-neutral-600 text-sm mt-1 max-w-3xl">
-          Upload ảnh bất kỳ để so khớp với pipeline nhận diện (Qdrant + embedding đã train) — không cần mở camera.
-        </p>
+        <p className="text-neutral-600 text-sm mt-1 max-w-3xl">{t('enrollment:subtitle')}</p>
       </div>
 
       <div className="card p-5 space-y-4 mb-6">
         <div>
-          <label className="form-label">Chọn nhân viên đã đăng ký khuôn mặt</label>
+          <label className="form-label">{t('enrollment:selectEmployee')}</label>
           {isLoading ? (
             <Spinner />
           ) : (
@@ -137,7 +173,7 @@ export const EnrollmentVerificationView: FC = () => {
               value={employeeId}
               onChange={(ev) => setEmployeeId(ev.target.value)}
             >
-              <option value="">— Chọn —</option>
+              <option value="">{t('common:selectPlaceholder')}</option>
               {enrolled.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.id} — {e.fullName}
@@ -146,11 +182,11 @@ export const EnrollmentVerificationView: FC = () => {
             </select>
           )}
           {enrolled.length === 0 && !isLoading && (
-            <p className="text-xs text-amber-700 mt-2">Chưa có nhân viên nào ở trạng thái &quot;enrolled&quot;.</p>
+            <p className="text-xs text-amber-700 mt-2">{t('enrollment:noEnrolled')}</p>
           )}
         </div>
         <div>
-          <label className="form-label">Ảnh kiểm tra (một hoặc nhiều file)</label>
+          <label className="form-label">{t('enrollment:testImages')}</label>
           <input
             type="file"
             multiple
@@ -165,10 +201,12 @@ export const EnrollmentVerificationView: FC = () => {
           disabled={!employeeId || !files?.length || mutation.isPending}
           onClick={() => mutation.mutate()}
         >
-          {mutation.isPending ? 'Đang chạy…' : 'Chạy kiểm tra'}
+          {mutation.isPending ? t('common:actions.running') : t('enrollment:runTest')}
         </button>
         {mutation.isError && (
-          <p className="text-sm text-danger-600">{(mutation.error as Error)?.message ?? 'Lỗi'}</p>
+          <p className="text-sm text-danger-600">
+            {(mutation.error as Error)?.message ?? t('common:error.unknown')}
+          </p>
         )}
       </div>
 
@@ -176,15 +214,17 @@ export const EnrollmentVerificationView: FC = () => {
         <>
           <EmployeePanel data={mutation.data} />
           <div className="card overflow-x-auto">
-            <h3 className="text-sm font-semibold text-primary-800 p-4 border-b border-neutral-100">Kết quả từng ảnh</h3>
+            <h3 className="text-sm font-semibold text-primary-800 p-4 border-b border-neutral-100">
+              {t('enrollment:resultsTitle')}
+            </h3>
             <table className="w-full text-left text-sm p-4">
               <thead>
                 <tr className="text-neutral-500 text-xs uppercase border-b border-neutral-200">
-                  <th className="pb-2 pr-2">File</th>
-                  <th className="pb-2 pr-2">Mặt</th>
-                  <th className="pb-2 pr-2">Chất lượng</th>
-                  <th className="pb-2 pr-2">Top1 Qdrant</th>
-                  <th className="pb-2">Đối chiếu NV đã chọn</th>
+                  <th className="pb-2 pr-2">{t('enrollment:colFile')}</th>
+                  <th className="pb-2 pr-2">{t('enrollment:colFaces')}</th>
+                  <th className="pb-2 pr-2">{t('enrollment:colQuality')}</th>
+                  <th className="pb-2 pr-2">{t('enrollment:colTopQdrant')}</th>
+                  <th className="pb-2">{t('enrollment:colCompare')}</th>
                 </tr>
               </thead>
               <tbody>

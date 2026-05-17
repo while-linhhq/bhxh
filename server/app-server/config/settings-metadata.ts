@@ -68,18 +68,11 @@ export const SETTINGS_FIELD_META: readonly SettingFieldMeta[] = [
     envVar: 'NUM_INFERENCE_WORKERS',
   },
   {
-    key: 'body_track_fps',
-    label: 'Body track FPS (chuẩn hóa theo camera)',
-    hint: 'BODY_TRACK_FPS — tần suất chuẩn so với FPS camera; dùng cùng face_recog_fps.',
+    key: 'pipeline_fps',
+    label: 'Pipeline FPS (capture + AI)',
+    hint: 'PIPELINE_FPS — số frame/giây qua pipeline (capture, YOLO, face, Re-ID). Độ phân giải frame: INFERENCE_MAX_WIDTH trong ai-server .env (0 = full RTSP).',
     category: 'ai',
-    envVar: 'BODY_TRACK_FPS',
-  },
-  {
-    key: 'face_recog_fps',
-    label: 'Face recognition FPS (tương đối)',
-    hint: 'FACE_RECOG_FPS — phải ≤ body_track_fps (chia tỉ lệ chạy nhận diện mặt).',
-    category: 'ai',
-    envVar: 'FACE_RECOG_FPS',
+    envVar: 'PIPELINE_FPS',
   },
   {
     key: 'reid_timeout_seconds',

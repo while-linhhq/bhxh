@@ -1,0 +1,18 @@
+{
+  "title": "Chấm công",
+  "summary": {
+    "total": "Tổng",
+    "present": "Có mặt",
+    "late": "Đi muộn"
+  },
+  "columns": {
+    "employeeId": "Mã NV",
+    "fullName": "Họ và tên",
+    "department": "Phòng ban",
+    "checkIn": "Giờ vào",
+    "checkOut": "Giờ ra",
+    "duration": "Thời gian",
+    "cameraIn": "Camera vào"
+  },
+  "empty": "Không có dữ liệu chấm công cho ngày này"
+}

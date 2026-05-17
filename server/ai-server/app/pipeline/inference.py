@@ -10,8 +10,6 @@ from typing import Any
 
 import numpy as np
 
-from app.core import app_settings_overrides as app_db
-from app.core.config import settings
 from app.pipeline import face_recognition, liveness, reid
 from app.pipeline.frame_utils import for_inference
 
@@ -61,13 +59,6 @@ class InferenceWorkerPool:
         timestamp: float = frame_data['timestamp']
         frame_count: int = frame_data.get('frame_count', 0)
 
-        body_fps = app_db.runtime_int('body_track_fps', settings.body_track_fps, 1, 120)
-        face_fps = app_db.runtime_int('face_recog_fps', settings.face_recog_fps, 1, 60)
-        if face_fps > body_fps:
-            face_fps = body_fps
-        face_interval = max(1, body_fps // face_fps)
-        run_face = (frame_count % face_interval == 0)
-
         persons: list[dict] = []
         faces: list[dict] = []
         yolo_boxes: Any = None
@@ -94,8 +85,8 @@ class InferenceWorkerPool:
                 except Exception as exc:
                     logger.error('YOLO inference error on %s: %s', camera_id, exc)
 
-            # -- Face detection + embedding (every Nth frame, skip if no persons) --
-            if run_face and persons:
+            # -- Face on every pipeline frame that has persons (cadence = capture pipeline_fps) --
+            if persons:
                 detected = face_recognition.detect_and_embed(frame)
                 for det in detected:
                     if not liveness.is_real_face(det.crop):

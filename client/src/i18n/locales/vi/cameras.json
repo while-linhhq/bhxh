@@ -1,0 +1,45 @@
+{
+  "title": "Quản lý camera",
+  "add": "Thêm camera",
+  "empty": "Chưa có camera nào",
+  "columns": {
+    "cameraId": "ID Camera",
+    "name": "Tên camera",
+    "zone": "Khu vực"
+  },
+  "actions": {
+    "start": "Bật camera",
+    "stop": "Tắt camera",
+    "deactivate": "Vô hiệu hóa"
+  },
+  "toast": {
+    "started": "Đã bắt đầu chạy camera",
+    "stopped": "Đã dừng camera",
+    "created": "Đã thêm camera",
+    "updated": "Đã cập nhật camera",
+    "deleted": "Đã xoá camera",
+    "startFailed": "Không thể bật camera: {{message}}",
+    "stopFailed": "Không thể dừng camera: {{message}}"
+  },
+  "create": {
+    "title": "Thêm camera mới",
+    "cameraId": "ID Camera *",
+    "cameraIdPlaceholder": "vd: cam_entrance",
+    "cameraIdError": "ID phải là chữ thường, số, _ hoặc - (3-32 ký tự)",
+    "displayName": "Tên hiển thị *",
+    "displayNamePlaceholder": "Camera cổng chính",
+    "rtspUrl": "RTSP URL *",
+    "rtspPlaceholder": "rtsp://...",
+    "locationPlaceholder": "Tầng 1, cổng A",
+    "zonePlaceholder": "entrance, office…"
+  },
+  "edit": {
+    "title": "Sửa camera: {{id}}",
+    "displayName": "Tên hiển thị *"
+  },
+  "confirm": {
+    "title": "Vô hiệu hóa camera",
+    "message": "Xác nhận vô hiệu hóa camera <strong>{{name}}</strong> ({{id}})? Luồng AI sẽ dừng nếu đang chạy.",
+    "label": "Vô hiệu hóa"
+  }
+}

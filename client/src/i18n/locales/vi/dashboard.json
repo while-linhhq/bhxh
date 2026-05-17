@@ -1,0 +1,27 @@
+{
+  "title": "Tổng quan hệ thống",
+  "stats": {
+    "presentToday": "Có mặt hôm nay",
+    "recorded": "/ {{count}} đã ghi nhận",
+    "totalEmployees": "Tổng nhân viên",
+    "faceEnrolled": "{{count}} đã đăng ký khuôn mặt",
+    "activeCameras": "Camera hoạt động",
+    "cameraCount": "/ {{count}} camera",
+    "strangerAlerts": "Cảnh báo người lạ"
+  },
+  "cameraFps": {
+    "title": "Camera — FPS realtime",
+    "name": "Tên camera",
+    "captureFps": "Capture FPS",
+    "inferenceFps": "Inference FPS",
+    "empty": "Chưa có camera nào. Thêm camera trong mục Quản lý camera."
+  },
+  "recentCheckins": {
+    "title": "Check-in gần đây",
+    "waiting": "Đang chờ sự kiện check-in…"
+  },
+  "strangerPanel": {
+    "title": "Cảnh báo người lạ",
+    "empty": "Không có cảnh báo nào"
+  }
+}

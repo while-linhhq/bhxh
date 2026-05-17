@@ -14,6 +14,8 @@ from app.pipeline.camera_metrics import metrics
 logger = logging.getLogger(__name__)
 
 FRAME_QUEUE_MAXSIZE = 1
+# Avoid tight grab() spin when stream FPS >> pipeline_fps (fallback uses Event.wait).
+_MAX_GRABS_PER_SLOT = 256
 
 # Applied before any VideoCapture — must not use setdefault (stale shell env).
 os.environ['OPENCV_FFMPEG_CAPTURE_OPTIONS'] = settings.rtsp_ffmpeg_options
@@ -31,7 +33,8 @@ _apply_ffmpeg_log_level()
 class CameraCapture(threading.Thread):
     """Dedicated thread per camera. Reads RTSP stream and pushes frames to a queue.
 
-    Always discards old frames when the queue is full — prevents latency buildup.
+    FPS pacing: grab() skips frames until pipeline_fps slot is due, then retrieve() once
+    (no time.sleep). Reconnect backoff uses stop_event.wait() so stop() is responsive.
     """
 
     def __init__(self, camera_id: str, rtsp_url: str, frame_queue: queue.Queue) -> None:
@@ -48,32 +51,28 @@ class CameraCapture(threading.Thread):
         last_enqueue = 0.0
         consecutive_fails = 0
 
-        body_fps = app_db.runtime_int(
-            'body_track_fps', settings.body_track_fps, 1, 120,
-        )
-        frame_interval = 1.0 / body_fps
-
         while not self._stop_event.is_set():
-            # Pace reads to body_fps — avoids decoding entire RTSP rate then dropping frames.
-            wait = frame_interval - (time.time() - last_enqueue)
-            if last_enqueue > 0 and wait > 0:
-                time.sleep(wait)
+            frame_interval = 1.0 / app_db.runtime_pipeline_fps()
 
-            ret, frame = cap.read()
-            if not ret or frame is None or frame.size == 0:
+            if not self._advance_to_next_slot(cap, last_enqueue, frame_interval):
                 consecutive_fails += 1
-                sleep_sec = min(consecutive_fails * 1.0, 10.0)
+                backoff = min(consecutive_fails * 1.0, 10.0)
                 logger.warning(
                     'Camera %s: read failed (%d consecutive), reconnecting in %.0fs…',
-                    self.camera_id, consecutive_fails, sleep_sec,
+                    self.camera_id, consecutive_fails, backoff,
                 )
-                time.sleep(sleep_sec)
+                if self._stop_event.wait(timeout=backoff):
+                    break
                 cap.release()
                 cap = self._open_cap()
                 continue
 
+            ok, frame = cap.retrieve()
+            if not ok or frame is None or frame.size == 0:
+                continue
+
             consecutive_fails = 0
-            last_enqueue = time.time()
+            last_enqueue = time.monotonic()
 
             frame_count += 1
             item: dict[str, Any] = {
@@ -96,6 +95,32 @@ class CameraCapture(threading.Thread):
 
     def stop(self) -> None:
         self._stop_event.set()
+
+    def _advance_to_next_slot(
+        self,
+        cap: cv2.VideoCapture,
+        last_enqueue: float,
+        frame_interval: float,
+    ) -> bool:
+        """grab() until pipeline_fps slot is due; avoids time.sleep for pacing."""
+        grabs = 0
+        while not self._stop_event.is_set():
+            if not cap.grab():
+                return False
+
+            grabs += 1
+            now = time.monotonic()
+            if last_enqueue <= 0 or (now - last_enqueue) >= frame_interval:
+                return True
+
+            if grabs >= _MAX_GRABS_PER_SLOT:
+                deadline = last_enqueue + frame_interval
+                remaining = deadline - now
+                if remaining > 0 and self._stop_event.wait(timeout=remaining):
+                    return False
+                return True
+
+        return False
 
     def _flush_until_stable(self, cap: cv2.VideoCapture) -> None:
         """Drain RTSP until HEVC/H.264 decoder has a keyframe — avoids corrupt first frames."""

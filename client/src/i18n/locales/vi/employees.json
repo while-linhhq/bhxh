@@ -1,0 +1,47 @@
+{
+  "title": "Quản lý nhân viên",
+  "add": "Thêm nhân viên",
+  "totalCount": "Tổng số: <strong>{{count}}</strong> nhân viên",
+  "empty": "Chưa có nhân viên nào",
+  "columns": {
+    "employeeId": "Mã NV",
+    "fullName": "Họ và tên",
+    "department": "Phòng ban",
+    "position": "Chức vụ",
+    "enrollmentStatus": "Trạng thái đăng ký",
+    "active": "Hoạt động"
+  },
+  "actions": {
+    "enrollFace": "Đăng ký khuôn mặt",
+    "verifyEnroll": "Kiểm tra đăng ký",
+    "removeFaceData": "Xóa dữ liệu khuôn mặt",
+    "deactivate": "Vô hiệu hóa nhân viên"
+  },
+  "create": {
+    "title": "Thêm nhân viên mới",
+    "employeeId": "Mã nhân viên *",
+    "employeeIdPlaceholder": "VD: NV001",
+    "employeeIdError": "Mã phải là chữ hoa và số (3-16 ký tự)",
+    "fullName": "Họ và tên *"
+  },
+  "edit": {
+    "title": "Sửa nhân viên: {{id}}",
+    "isActive": "Đang làm việc"
+  },
+  "enroll": {
+    "title": "Đăng ký khuôn mặt",
+    "hint": "Tải lên tối thiểu <strong>{{minImages}} ảnh</strong>. Sau xử lý cần ít nhất <strong>{{minEmb}}</strong> ảnh đạt chất lượng embedding.",
+    "pickImages": "Chọn ảnh khuôn mặt",
+    "submit": "Đăng ký",
+    "success": "✅ Đăng ký thành công — {{count}} ảnh được sử dụng",
+    "failed": "❌ Đăng ký thất bại. Kiểm tra chất lượng ảnh và thử lại."
+  },
+  "confirm": {
+    "deactivateTitle": "Vô hiệu hóa nhân viên",
+    "deactivateMessage": "Vô hiệu hóa <strong>{{name}}</strong> ({{id}})? Dữ liệu khuôn mặt trên AI cũng sẽ bị gỡ.",
+    "deactivateLabel": "Vô hiệu hóa",
+    "removeEnrollTitle": "Xóa đăng ký khuôn mặt",
+    "removeEnrollMessage": "Gỡ embedding Qdrant của <strong>{{name}}</strong>? Trạng thái sẽ về \"Chưa đăng ký\".",
+    "removeEnrollLabel": "Xóa đăng ký"
+  }
+}

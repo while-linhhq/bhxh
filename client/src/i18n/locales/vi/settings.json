@@ -1,0 +1,97 @@
+{
+  "title": "Cấu hình hệ thống",
+  "subtitle": "Các giá trị tương ứng biến môi trường (.env). Không lưu mật khẩu, JWT secret hay chuỗi kết nối DB/Redis — vẫn chỉnh trong file .env trên server.",
+  "buildHint": "Client build: <code>VITE_API_BASE_URL</code> = {{apiUrl}} · <code>VITE_WS_URL</code> = {{wsUrl}}",
+  "wsDefault": "(mặc định cùng host API)",
+  "effective": "Đang hiệu lực: <mono>{{value}}</mono>",
+  "notInDb": " · (chưa ghi DB — dùng mặc định/.env)",
+  "saveButton": "Lưu cấu hình",
+  "loadError": "Không tải được cấu hình. Chỉ tài khoản admin mới xem được trang này.",
+  "updateFailed": "Cập nhật thất bại",
+  "saveSuccess": "Đã lưu. CORS, JWT, URL AI và tham số AI trong DB áp dụng trong vài giây (ai-server cache ~15s); số worker suy luận cần khởi động lại ai-server.",
+  "categories": {
+    "app": "Ứng dụng",
+    "security": "Bảo mật & CORS",
+    "integrations": "Tích hợp",
+    "storage": "MinIO / lưu trữ",
+    "ai": "AI — suy luận & đăng ký khuôn mặt"
+  },
+  "fields": {
+    "app_title": {
+      "label": "Tên hiển thị ứng dụng",
+      "hint": "Tiêu đề trình duyệt & branding (tương đương VITE_APP_TITLE)."
+    },
+    "cors_origin": {
+      "label": "CORS allowed origins",
+      "hint": "Danh sách origin cách nhau bởi dấu phẩy. Để trống = dùng biến môi trường CORS_ORIGIN khi khởi động."
+    },
+    "jwt_access_expires": {
+      "label": "Thời hạn access token",
+      "hint": "Định dạng thời gian JWT (vd. 15m, 1h, 7d). Tương đương JWT_EXPIRES_IN."
+    },
+    "jwt_refresh_expires": {
+      "label": "Thời hạn refresh token",
+      "hint": "Tương đương JWT_REFRESH_EXPIRES_IN."
+    },
+    "ai_service_url": {
+      "label": "URL AI service",
+      "hint": "Base URL FastAPI ai-server (AI_SERVICE_URL)."
+    },
+    "enrollment_min_images": {
+      "label": "Đăng ký khuôn mặt — tối thiểu số ảnh tải lên",
+      "hint": "Số file ảnh tối thiểu mỗi lần enroll. Phải ≥ “tối thiểu embedding đạt chất lượng”."
+    },
+    "enrollment_min_embeddings": {
+      "label": "Đăng ký khuôn mặt — tối thiểu ảnh có embedding đạt chất lượng",
+      "hint": "Sau khi phát hiện khuôn mặt/lọc chất lượng, cần ít nhất N embedding (mặc định 3)."
+    },
+    "num_inference_workers": {
+      "label": "Số worker suy luận (GPU pool)",
+      "hint": "NUM_INFERENCE_WORKERS. Thay đổi trong DB: cần khởi động lại ai-server để áp dụng."
+    },
+    "pipeline_fps": {
+      "label": "Pipeline FPS (capture + AI)",
+      "hint": "PIPELINE_FPS — số frame/giây qua pipeline (capture, YOLO, face, Re-ID). Độ phân giải frame: INFERENCE_MAX_WIDTH trong ai-server .env (0 = full RTSP)."
+    },
+    "reid_timeout_seconds": {
+      "label": "Re-ID — cửa sổ thời gian (giây)",
+      "hint": "REID_TIMEOUT_SECONDS."
+    },
+    "reid_similarity_threshold": {
+      "label": "Re-ID — ngưỡng cosine similarity",
+      "hint": "REID_SIMILARITY_THRESHOLD (0–1)."
+    },
+    "face_match_threshold": {
+      "label": "Nhận diện — ngưỡng vote khớp employee",
+      "hint": "FACE_MATCH_THRESHOLD (0–1)."
+    },
+    "face_confirm_threshold": {
+      "label": "Nhận diện — ngưỡng xác nhận employee",
+      "hint": "FACE_CONFIRM_THRESHOLD (0–1)."
+    },
+    "face_confirm_min_votes": {
+      "label": "Nhận diện — số vote tối thiểu để xác nhận",
+      "hint": "FACE_CONFIRM_MIN_VOTES."
+    },
+    "minio_endpoint": {
+      "label": "MinIO endpoint",
+      "hint": "host:port API S3 (MINIO_ENDPOINT). Secret vẫn chỉ trong .env."
+    },
+    "minio_bucket_snapshots": {
+      "label": "Bucket snapshots",
+      "hint": "MINIO_BUCKET_SNAPSHOTS"
+    },
+    "minio_bucket_enrollment": {
+      "label": "Bucket face-enrollment",
+      "hint": "MINIO_BUCKET_ENROLLMENT"
+    },
+    "minio_bucket_face_training": {
+      "label": "Bucket face-training",
+      "hint": "MINIO_BUCKET_FACE_TRAINING"
+    },
+    "minio_bucket_models": {
+      "label": "Bucket model-registry",
+      "hint": "MINIO_BUCKET_MODELS"
+    }
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "title": "System settings",
+  "subtitle": "Values map to environment variables (.env). Passwords, JWT secrets, and DB/Redis connection strings are not stored here — configure those in server .env files.",
+  "buildHint": "Client build: <code>VITE_API_BASE_URL</code> = {{apiUrl}} · <code>VITE_WS_URL</code> = {{wsUrl}}",
+  "wsDefault": "(defaults to API host)",
+  "effective": "Effective: <mono>{{value}}</mono>",
+  "notInDb": " · (not saved to DB — using default/.env)",
+  "saveButton": "Save settings",
+  "loadError": "Could not load settings. Admin account required.",
+  "updateFailed": "Update failed",
+  "saveSuccess": "Saved. CORS, JWT, AI URL and DB AI params apply within seconds (ai-server cache ~15s); inference worker count requires ai-server restart.",
+  "categories": {
+    "app": "Application",
+    "security": "Security & CORS",
+    "integrations": "Integrations",
+    "storage": "MinIO / storage",
+    "ai": "AI — inference & face enrollment"
+  },
+  "fields": {
+    "app_title": {
+      "label": "Application display name",
+      "hint": "Browser title & branding (same as VITE_APP_TITLE)."
+    },
+    "cors_origin": {
+      "label": "CORS allowed origins",
+      "hint": "Comma-separated origins. Empty = use CORS_ORIGIN env at startup."
+    },
+    "jwt_access_expires": {
+      "label": "Access token lifetime",
+      "hint": "JWT duration (e.g. 15m, 1h, 7d). Same as JWT_EXPIRES_IN."
+    },
+    "jwt_refresh_expires": {
+      "label": "Refresh token lifetime",
+      "hint": "Same as JWT_REFRESH_EXPIRES_IN."
+    },
+    "ai_service_url": {
+      "label": "AI service URL",
+      "hint": "FastAPI ai-server base URL (AI_SERVICE_URL)."
+    },
+    "enrollment_min_images": {
+      "label": "Face enrollment — minimum upload images",
+      "hint": "Minimum image files per enroll. Must be ≥ minimum quality embeddings."
+    },
+    "enrollment_min_embeddings": {
+      "label": "Face enrollment — minimum quality embeddings",
+      "hint": "After detection/quality filter, need at least N embeddings (default 3)."
+    },
+    "num_inference_workers": {
+      "label": "Inference workers (GPU pool)",
+      "hint": "NUM_INFERENCE_WORKERS. DB change requires ai-server restart."
+    },
+    "pipeline_fps": {
+      "label": "Pipeline FPS (capture + AI)",
+      "hint": "PIPELINE_FPS — frames per second through pipeline. Frame width: INFERENCE_MAX_WIDTH in ai-server .env (0 = full RTSP)."
+    },
+    "reid_timeout_seconds": {
+      "label": "Re-ID — time window (seconds)",
+      "hint": "REID_TIMEOUT_SECONDS."
+    },
+    "reid_similarity_threshold": {
+      "label": "Re-ID — cosine similarity threshold",
+      "hint": "REID_SIMILARITY_THRESHOLD (0–1)."
+    },
+    "face_match_threshold": {
+      "label": "Recognition — employee match vote threshold",
+      "hint": "FACE_MATCH_THRESHOLD (0–1)."
+    },
+    "face_confirm_threshold": {
+      "label": "Recognition — employee confirm threshold",
+      "hint": "FACE_CONFIRM_THRESHOLD (0–1)."
+    },
+    "face_confirm_min_votes": {
+      "label": "Recognition — minimum votes to confirm",
+      "hint": "FACE_CONFIRM_MIN_VOTES."
+    },
+    "minio_endpoint": {
+      "label": "MinIO endpoint",
+      "hint": "S3 API host:port (MINIO_ENDPOINT). Secrets stay in .env only."
+    },
+    "minio_bucket_snapshots": {
+      "label": "Snapshots bucket",
+      "hint": "MINIO_BUCKET_SNAPSHOTS"
+    },
+    "minio_bucket_enrollment": {
+      "label": "Face enrollment bucket",
+      "hint": "MINIO_BUCKET_ENROLLMENT"
+    },
+    "minio_bucket_face_training": {
+      "label": "Face training bucket",
+      "hint": "MINIO_BUCKET_FACE_TRAINING"
+    },
+    "minio_bucket_models": {
+      "label": "Model registry bucket",
+      "hint": "MINIO_BUCKET_MODELS"
+    }
+  }
+}

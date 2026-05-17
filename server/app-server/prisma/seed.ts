@@ -9,6 +9,7 @@ import { PrismaClient } from '@prisma/client';
 
 import { env } from '../config/env.js';
 import { SETTING_KEYS } from '../config/settings-keys.js';
+import { migratePipelineFpsSettings } from './migrate-pipeline-fps-settings.js';
 import { buildAppSettingsFromEnv } from './settings-seed.js';
 
 const prisma = new PrismaClient({
@@ -34,6 +35,7 @@ async function seedAppSettingsIfEmpty() {
 }
 
 async function main() {
+  await migratePipelineFpsSettings(prisma);
   await seedAppSettingsIfEmpty();
 
   const existing = await prisma.user.findUnique({ where: { username: 'admin' } });

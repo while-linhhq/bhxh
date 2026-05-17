@@ -1,13 +1,14 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { withTranslation, type WithTranslation } from 'react-i18next';
 
-type Props = { children: ReactNode };
+type Props = { children: ReactNode } & WithTranslation;
 type State = { hasError: boolean; message: string };
 
-export class RouteErrorBoundary extends Component<Props, State> {
+class RouteErrorBoundaryInner extends Component<Props, State> {
   state: State = { hasError: false, message: '' };
 
   static getDerivedStateFromError(err: unknown): State {
-    const message = err instanceof Error ? err.message : 'Lỗi không xác định';
+    const message = err instanceof Error ? err.message : '';
     return { hasError: true, message };
   }
 
@@ -16,16 +17,16 @@ export class RouteErrorBoundary extends Component<Props, State> {
   }
 
   override render(): ReactNode {
+    const { t } = this.props;
     if (this.state.hasError) {
+      const message = this.state.message || t('common:error.unknown');
       return (
         <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-8 bg-neutral-50">
-          <p className="text-neutral-900 font-semibold">Không tải được màn hình</p>
-          <p className="text-sm text-neutral-600 text-center max-w-md">{this.state.message}</p>
-          <p className="text-xs text-neutral-500 text-center max-w-md">
-            Thường gặp khi mạng gián đoạn lúc tải mã trang. Thử tải lại.
-          </p>
+          <p className="text-neutral-900 font-semibold">{t('common:error.loadPage')}</p>
+          <p className="text-sm text-neutral-600 text-center max-w-md">{message}</p>
+          <p className="text-xs text-neutral-500 text-center max-w-md">{t('common:error.loadPageHint')}</p>
           <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
-            Tải lại trang
+            {t('common:actions.reload')}
           </button>
         </div>
       );
@@ -33,3 +34,5 @@ export class RouteErrorBoundary extends Component<Props, State> {
     return this.props.children;
   }
 }
+
+export const RouteErrorBoundary = withTranslation()(RouteErrorBoundaryInner);

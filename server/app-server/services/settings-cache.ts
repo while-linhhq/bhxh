@@ -21,8 +21,7 @@ export interface SettingsSnapshot {
   enrollmentMinImages: number;
   enrollmentMinEmbeddings: number;
   numInferenceWorkers: number;
-  bodyTrackFps: number;
-  faceRecogFps: number;
+  pipelineFps: number;
   reidTimeoutSeconds: number;
   reidSimilarityThreshold: number;
   faceMatchThreshold: number;
@@ -46,8 +45,7 @@ function defaultsFromEnv(): Omit<SettingsSnapshot, 'corsOrigins'> & { corsOrigin
     enrollmentMinImages: a.enrollmentMinImages,
     enrollmentMinEmbeddings: a.enrollmentMinEmbeddings,
     numInferenceWorkers: a.numInferenceWorkers,
-    bodyTrackFps: a.bodyTrackFps,
-    faceRecogFps: a.faceRecogFps,
+    pipelineFps: a.pipelineFps,
     reidTimeoutSeconds: a.reidTimeoutSeconds,
     reidSimilarityThreshold: a.reidSimilarityThreshold,
     faceMatchThreshold: a.faceMatchThreshold,
@@ -84,8 +82,7 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
   | 'enrollmentMinImages'
   | 'enrollmentMinEmbeddings'
   | 'numInferenceWorkers'
-  | 'bodyTrackFps'
-  | 'faceRecogFps'
+  | 'pipelineFps'
   | 'reidTimeoutSeconds'
   | 'reidSimilarityThreshold'
   | 'faceMatchThreshold'
@@ -102,8 +99,12 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
       30,
     ),
     numInferenceWorkers: parseIntBounded(map.get('num_inference_workers'), d.numInferenceWorkers, 1, 32),
-    bodyTrackFps: parseIntBounded(map.get('body_track_fps'), d.bodyTrackFps, 1, 120),
-    faceRecogFps: parseIntBounded(map.get('face_recog_fps'), d.faceRecogFps, 1, 60),
+    pipelineFps: parseIntBounded(
+      map.get('pipeline_fps') ?? map.get('body_track_fps'),
+      d.pipelineFps,
+      1,
+      120,
+    ),
     reidTimeoutSeconds: parseIntBounded(map.get('reid_timeout_seconds'), d.reidTimeoutSeconds, 1, 600),
     reidSimilarityThreshold: parseFloatBounded(
       map.get('reid_similarity_threshold'),
@@ -125,9 +126,6 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
 export function validateSettingsMapOrThrow(map: Map<string, string>): void {
   const d = defaultsFromEnv();
   const ai = buildAiSlice(map, d);
-  if (ai.faceRecogFps > ai.bodyTrackFps) {
-    throw new AppError('face_recog_fps phải nhỏ hơn hoặc bằng body_track_fps', 422, 'VALIDATION_ERROR');
-  }
   if (ai.enrollmentMinEmbeddings > ai.enrollmentMinImages) {
     throw new AppError(
       'Số embedding tối thiểu phải ≤ số ảnh tải lên tối thiểu',
@@ -179,9 +177,6 @@ export async function refreshSettingsCache(): Promise<void> {
   const minioBucketModels = map.get('minio_bucket_models')?.trim() || d.minioBucketModels;
 
   let ai = buildAiSlice(map, d);
-  if (ai.faceRecogFps > ai.bodyTrackFps) {
-    ai = { ...ai, faceRecogFps: ai.bodyTrackFps };
-  }
   if (ai.enrollmentMinEmbeddings > ai.enrollmentMinImages) {
     ai = { ...ai, enrollmentMinEmbeddings: ai.enrollmentMinImages };
   }

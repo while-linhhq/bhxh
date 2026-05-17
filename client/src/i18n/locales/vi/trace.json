@@ -1,0 +1,18 @@
+{
+  "live": {
+    "title": "Truy vết — Đang hiện diện",
+    "updated": "Cập nhật: {{time}} · Tự động làm mới 10s",
+    "peopleCount": "{{count}} người",
+    "enteredAt": "Vào lúc {{time}} · {{relative}}",
+    "fromCamera": "từ {{camera}}",
+    "empty": "Không có ai đang hiện diện trong hệ thống"
+  },
+  "journey": {
+    "title": "Truy vết hành trình",
+    "identityLabel": "Mã nhân viên / ID đối tượng",
+    "identityPlaceholder": "NV001 hoặc STR_abc123",
+    "search": "Tra cứu",
+    "resultTitle": "Hành trình: <strong>{{id}}</strong> ngày {{date}}",
+    "empty": "Không có dữ liệu"
+  }
+}

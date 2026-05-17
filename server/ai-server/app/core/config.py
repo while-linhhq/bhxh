@@ -53,8 +53,8 @@ class Settings(BaseSettings):
     camera_stats_interval_sec: float = 5.0
 
     num_inference_workers: int = 1
-    body_track_fps: int = 5
-    face_recog_fps: int = 2
+    # Single pipeline FPS cap (capture enqueue + face/body on same cadence)
+    pipeline_fps: int = 15
     reid_timeout_seconds: int = 30
     reid_similarity_threshold: float = 0.75
     face_match_threshold: float = 0.65

@@ -1,0 +1,13 @@
+{
+  "title": "Người lạ & Cảnh báo",
+  "tabs": {
+    "today": "Người lạ hôm nay",
+    "longStay": "Cảnh báo ở lâu (>10 phút)"
+  },
+  "columns": {
+    "subjectId": "ID Đối tượng",
+    "camera": "Camera",
+    "time": "Thời điểm",
+    "duration": "Thời gian"
+  }
+}

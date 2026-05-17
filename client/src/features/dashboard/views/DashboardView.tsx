@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
+import { useTranslation } from 'react-i18next';
 import { Users, ClockArrowUp, Camera as CameraIcon, UserX, CheckCircle, AlertTriangle } from 'lucide-react';
 import { StatCard } from '@/components/ui/stat-card';
 import { Badge } from '@/components/ui/badge';
 import { DataTable, type Column } from '@/components/ui/data-table';
+import { useDateFnsLocale } from '@/hooks/use-date-fns-locale';
 import { todayAttendance } from '@/features/attendance/services/attendance-api';
 import type { AttendanceRecord } from '@/features/attendance/types/attendance.types';
 import { listCameras } from '@/features/cameras/services/cameras-api';
@@ -14,9 +16,9 @@ import type { Employee } from '@/features/employees/types/employee.types';
 import { asArray } from '@/utils/as-array';
 import { useDashboardStore } from '../store/dashboard-store';
 
-function formatFps(value: number | undefined, show: boolean): string {
-  if (!show) return '—';
-  if (value === undefined || Number.isNaN(value)) return '—';
+function formatFps(value: number | undefined, show: boolean, dash: string): string {
+  if (!show) return dash;
+  if (value === undefined || Number.isNaN(value)) return dash;
   return value.toFixed(1);
 }
 
@@ -27,6 +29,9 @@ type CameraRow = Camera & {
 };
 
 export function DashboardView() {
+  const { t } = useTranslation(['dashboard', 'common']);
+  const dateFnsLocale = useDateFnsLocale();
+  const dash = t('common:dash');
   const { recentCheckins, strangerAlerts, cameraStats } = useDashboardStore();
   const today = format(new Date(), 'yyyy-MM-dd');
 
@@ -64,75 +69,80 @@ export function DashboardView() {
     [cameraList, cameraStats],
   );
 
-  const cameraColumns: Column<CameraRow>[] = [
-    { key: 'id', header: 'Mã', width: '90px' },
-    { key: 'name', header: 'Tên camera' },
-    {
-      key: 'location',
-      header: 'Vị trí',
-      render: (r) => r.location ?? r.zone ?? '—',
-    },
-    {
-      key: 'isActive',
-      header: 'Trạng thái',
-      render: (r) => (
-        <Badge variant={r.isActive ? 'enrolled' : 'absent'}>
-          {r.isActive ? 'Đang chạy' : 'Dừng'}
-        </Badge>
-      ),
-    },
-    {
-      key: 'captureFps',
-      header: 'Capture FPS',
-      render: (r) => (
-        <span className="font-mono text-sm tabular-nums">
-          {formatFps(r.captureFps, r.isActive)}
-        </span>
-      ),
-    },
-    {
-      key: 'inferenceFps',
-      header: 'Inference FPS',
-      render: (r) => (
-        <span className="font-mono text-sm tabular-nums">
-          {formatFps(r.inferenceFps, r.isActive)}
-        </span>
-      ),
-    },
-  ];
+  const cameraColumns: Column<CameraRow>[] = useMemo(
+    () => [
+      { key: 'id', header: t('common:table.code'), width: '90px' },
+      { key: 'name', header: t('dashboard:cameraFps.name') },
+      {
+        key: 'location',
+        header: t('common:table.location'),
+        render: (r) => r.location ?? r.zone ?? dash,
+      },
+      {
+        key: 'isActive',
+        header: t('common:table.status'),
+        render: (r) => (
+          <Badge variant={r.isActive ? 'enrolled' : 'absent'}>
+            {r.isActive ? t('common:status.running') : t('common:status.stopped')}
+          </Badge>
+        ),
+      },
+      {
+        key: 'captureFps',
+        header: t('dashboard:cameraFps.captureFps'),
+        render: (r) => (
+          <span className="font-mono text-sm tabular-nums">
+            {formatFps(r.captureFps, r.isActive, dash)}
+          </span>
+        ),
+      },
+      {
+        key: 'inferenceFps',
+        header: t('dashboard:cameraFps.inferenceFps'),
+        render: (r) => (
+          <span className="font-mono text-sm tabular-nums">
+            {formatFps(r.inferenceFps, r.isActive, dash)}
+          </span>
+        ),
+      },
+    ],
+    [t, dash],
+  );
 
   return (
     <div>
       <div className="page-header">
-        <h1 className="page-title">Tổng quan hệ thống</h1>
-        <p className="text-sm text-neutral-500 mt-1">{format(new Date(), 'EEEE, dd/MM/yyyy')}</p>
+        <h1 className="page-title">{t('dashboard:title')}</h1>
+        <p className="text-sm text-neutral-500 mt-1">
+          {format(new Date(), 'EEEE, dd/MM/yyyy', { locale: dateFnsLocale })}
+        </p>
       </div>
 
       <div className="px-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <StatCard
-            title="Có mặt hôm nay"
+            title={t('dashboard:stats.presentToday')}
             value={presentCount}
             icon={<ClockArrowUp size={22} className="text-primary-700" />}
             iconBgClass="bg-primary-100"
-            subtitle={`/ ${todayRows.length} đã ghi nhận`}
+            subtitle={t('dashboard:stats.recorded', { count: todayRows.length })}
           />
           <StatCard
-            title="Tổng nhân viên"
+            title={t('dashboard:stats.totalEmployees')}
             value={employeeList.length}
             icon={<Users size={22} className="text-success-600" />}
             iconBgClass="bg-success-500/10"
-            subtitle={`${enrolledEmployees} đã đăng ký khuôn mặt`}
+            subtitle={t('dashboard:stats.faceEnrolled', { count: enrolledEmployees })}
           />
           <StatCard
-            title="Camera hoạt động"
+            title={t('dashboard:stats.activeCameras')}
             value={activeCameras}
             icon={<CameraIcon size={22} className="text-accent-600" />}
             iconBgClass="bg-accent-500/10"
-            subtitle={`/ ${cameraList.length} camera`}
+            subtitle={t('dashboard:stats.cameraCount', { count: cameraList.length })}
           />
           <StatCard
-            title="Cảnh báo người lạ"
+            title={t('dashboard:stats.strangerAlerts')}
             value={strangerAlerts.length}
             icon={<UserX size={22} className="text-danger-600" />}
             iconBgClass="bg-danger-500/10"
@@ -142,15 +152,15 @@ export function DashboardView() {
         <div className="card overflow-hidden mb-6">
           <div className="px-4 py-3 border-b border-neutral-100 flex items-center gap-2">
             <CameraIcon size={16} className="text-accent-600" />
-            <span className="font-semibold text-sm text-neutral-800">Camera — FPS realtime</span>
-            <span className="ml-auto text-xs text-neutral-400">Realtime</span>
+            <span className="font-semibold text-sm text-neutral-800">{t('dashboard:cameraFps.title')}</span>
+            <span className="ml-auto text-xs text-neutral-400">{t('common:table.realtime')}</span>
           </div>
           <DataTable
             columns={cameraColumns}
             data={cameraRows}
             isLoading={camerasLoading}
             rowKey={(r) => r.id}
-            emptyMessage="Chưa có camera nào. Thêm camera trong mục Quản lý camera."
+            emptyMessage={t('dashboard:cameraFps.empty')}
           />
         </div>
 
@@ -158,12 +168,12 @@ export function DashboardView() {
           <div className="card overflow-hidden">
             <div className="px-4 py-3 border-b border-neutral-100 flex items-center gap-2">
               <CheckCircle size={16} className="text-success-600" />
-              <span className="font-semibold text-sm text-neutral-800">Check-in gần đây</span>
-              <span className="ml-auto text-xs text-neutral-400">Realtime</span>
+              <span className="font-semibold text-sm text-neutral-800">{t('dashboard:recentCheckins.title')}</span>
+              <span className="ml-auto text-xs text-neutral-400">{t('common:table.realtime')}</span>
             </div>
             <div className="divide-y divide-neutral-50 max-h-80 overflow-y-auto">
               {recentCheckins.length === 0 ? (
-                <p className="text-center py-10 text-neutral-400 text-sm">Đang chờ sự kiện check-in…</p>
+                <p className="text-center py-10 text-neutral-400 text-sm">{t('dashboard:recentCheckins.waiting')}</p>
               ) : (
                 recentCheckins.map((ev, i) => (
                   <div key={i} className="flex items-center gap-3 px-4 py-3">
@@ -184,12 +194,12 @@ export function DashboardView() {
           <div className="card overflow-hidden">
             <div className="px-4 py-3 border-b border-neutral-100 flex items-center gap-2">
               <AlertTriangle size={16} className="text-accent-500" />
-              <span className="font-semibold text-sm text-neutral-800">Cảnh báo người lạ</span>
-              <span className="ml-auto text-xs text-neutral-400">Realtime</span>
+              <span className="font-semibold text-sm text-neutral-800">{t('dashboard:strangerPanel.title')}</span>
+              <span className="ml-auto text-xs text-neutral-400">{t('common:table.realtime')}</span>
             </div>
             <div className="divide-y divide-neutral-50 max-h-80 overflow-y-auto">
               {strangerAlerts.length === 0 ? (
-                <p className="text-center py-10 text-neutral-400 text-sm">Không có cảnh báo nào</p>
+                <p className="text-center py-10 text-neutral-400 text-sm">{t('dashboard:strangerPanel.empty')}</p>
               ) : (
                 strangerAlerts.map((alert, i) => (
                   <div key={i} className="flex items-center gap-3 px-4 py-3">
@@ -200,7 +210,7 @@ export function DashboardView() {
                       <p className="font-medium text-sm text-neutral-800">{alert.strangerId}</p>
                       <p className="text-xs text-neutral-400">{alert.cameraId} · {format(alert.timestamp * 1000, 'HH:mm:ss')}</p>
                     </div>
-                    <Badge variant="stranger">Người lạ</Badge>
+                    <Badge variant="stranger">{t('common:status.stranger')}</Badge>
                   </div>
                 ))
               )}

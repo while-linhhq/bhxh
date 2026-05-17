@@ -1,0 +1,47 @@
+{
+  "title": "Employee management",
+  "add": "Add employee",
+  "totalCount": "Total: <strong>{{count}}</strong> employees",
+  "empty": "No employees yet",
+  "columns": {
+    "employeeId": "Employee ID",
+    "fullName": "Full name",
+    "department": "Department",
+    "position": "Position",
+    "enrollmentStatus": "Enrollment status",
+    "active": "Active"
+  },
+  "actions": {
+    "enrollFace": "Enroll face",
+    "verifyEnroll": "Verify enrollment",
+    "removeFaceData": "Remove face data",
+    "deactivate": "Deactivate employee"
+  },
+  "create": {
+    "title": "New employee",
+    "employeeId": "Employee ID *",
+    "employeeIdPlaceholder": "e.g. NV001",
+    "employeeIdError": "ID must be uppercase letters and digits (3–16 chars)",
+    "fullName": "Full name *"
+  },
+  "edit": {
+    "title": "Edit employee: {{id}}",
+    "isActive": "Currently employed"
+  },
+  "enroll": {
+    "title": "Face enrollment",
+    "hint": "Upload at least <strong>{{minImages}} images</strong>. After processing, at least <strong>{{minEmb}}</strong> must pass embedding quality.",
+    "pickImages": "Select face images",
+    "submit": "Enroll",
+    "success": "✅ Enrolled — {{count}} images used",
+    "failed": "❌ Enrollment failed. Check image quality and try again."
+  },
+  "confirm": {
+    "deactivateTitle": "Deactivate employee",
+    "deactivateMessage": "Deactivate <strong>{{name}}</strong> ({{id}})? Face data on AI will also be removed.",
+    "deactivateLabel": "Deactivate",
+    "removeEnrollTitle": "Remove face enrollment",
+    "removeEnrollMessage": "Remove Qdrant embeddings for <strong>{{name}}</strong>? Status will return to \"Not enrolled\".",
+    "removeEnrollLabel": "Remove enrollment"
+  }
+}

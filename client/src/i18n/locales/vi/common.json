@@ -1,5 +1,78 @@
 {
-  "app": {
-    "title": "Ứng dụng"
-  }
+  "brand": {
+    "product": "BHXH Camera",
+    "defaultTitle": "Hệ thống Chấm Công",
+    "authTitle": "HỆ THỐNG CHẤM CÔNG",
+    "authSubtitle": "Bảo Hiểm Xã Hội Việt Nam",
+    "footer": "© 2024 BHXH Việt Nam · Hệ thống nhận diện khuôn mặt"
+  },
+  "language": {
+    "label": "Ngôn ngữ",
+    "vi": "Tiếng Việt",
+    "en": "English"
+  },
+  "actions": {
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "close": "Đóng",
+    "edit": "Sửa",
+    "delete": "Xóa",
+    "confirm": "Xác nhận",
+    "update": "Cập nhật",
+    "search": "Tra cứu",
+    "add": "Thêm",
+    "logout": "Đăng xuất",
+    "reload": "Tải lại trang",
+    "processing": "Đang xử lý…",
+    "saving": "Đang lưu…",
+    "exporting": "Đang xuất…",
+    "loggingIn": "Đang đăng nhập…",
+    "running": "Đang chạy…"
+  },
+  "table": {
+    "id": "Mã",
+    "code": "Mã",
+    "actions": "Thao tác",
+    "location": "Vị trí",
+    "status": "Trạng thái",
+    "empty": "Không có dữ liệu",
+    "total": "Tổng",
+    "date": "Ngày",
+    "realtime": "Realtime"
+  },
+  "status": {
+    "running": "Đang chạy",
+    "stopped": "Dừng",
+    "off": "Tắt",
+    "yes": "Có",
+    "no": "Không",
+    "active": "Đang làm",
+    "inactive": "Nghỉ việc",
+    "present": "Có mặt",
+    "late": "Đi muộn",
+    "absent": "Vắng",
+    "enrolled": "Đã đăng ký",
+    "pending": "Chưa đăng ký",
+    "failed": "Lỗi",
+    "employee": "Nhân viên",
+    "stranger": "Người lạ",
+    "unknown": "Chưa xác định",
+    "stillHere": "Đang ở đây"
+  },
+  "roles": {
+    "admin": "Quản trị",
+    "manager": "Quản lý",
+    "viewer": "Xem"
+  },
+  "error": {
+    "unknown": "Lỗi không xác định",
+    "loadPage": "Không tải được màn hình",
+    "loadPageHint": "Thường gặp khi mạng gián đoạn lúc tải mã trang. Thử tải lại.",
+    "generic": "Lỗi: {{message}}"
+  },
+  "confirm": {
+    "defaultTitle": "Xác nhận"
+  },
+  "dash": "—",
+  "selectPlaceholder": "— Chọn —"
 }

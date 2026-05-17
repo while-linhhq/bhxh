@@ -1,0 +1,14 @@
+{
+  "title": "Attendance reports",
+  "exportTitle": "Export Excel report",
+  "fromDate": "From date",
+  "toDate": "To date",
+  "includesTitle": "Report includes:",
+  "includes": {
+    "employeeInfo": "Employee ID, name, department, position",
+    "times": "Work date, check-in, check-out",
+    "duration": "Total work time (minutes)",
+    "status": "Status: Present / Late / Absent"
+  },
+  "exportButton": "Export Excel (.xlsx)"
+}

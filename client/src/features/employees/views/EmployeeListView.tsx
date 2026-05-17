@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Upload, Pencil, Trash2, FlaskConical, UserX } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { Trans, useTranslation } from 'react-i18next';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import { Badge } from '@/components/ui/badge';
 import { Modal } from '@/components/ui/modal';
@@ -32,7 +33,15 @@ const updateSchema = z.object({
 });
 type UpdateForm = z.infer<typeof updateSchema>;
 
+const ENROLLMENT_STATUS_KEYS = {
+  enrolled: 'common:status.enrolled',
+  pending: 'common:status.pending',
+  failed: 'common:status.failed',
+} as const;
+
 export function EmployeeListView() {
+  const { t } = useTranslation(['employees', 'common']);
+  const dash = t('common:dash');
   const qc = useQueryClient();
   const role = useAuthStore((s) => s.user?.role);
   const manage = canManageEmployees(role);
@@ -92,77 +101,88 @@ export function EmployeeListView() {
     });
   };
 
-  const COLUMNS: Column<Employee>[] = [
-    { key: 'id', header: 'Mã NV', width: '100px' },
-    { key: 'fullName', header: 'Họ và tên', render: (r) => <span className="font-medium">{r.fullName}</span> },
-    { key: 'department', header: 'Phòng ban', render: (r) => r.department ?? '—' },
-    { key: 'position', header: 'Chức vụ', render: (r) => r.position ?? '—' },
-    {
-      key: 'enrollmentStatus',
-      header: 'Trạng thái đăng ký',
-      render: (r) => (
-        <Badge variant={r.enrollmentStatus as 'enrolled' | 'pending' | 'failed'}>
-          {{ enrolled: 'Đã đăng ký', pending: 'Chưa đăng ký', failed: 'Lỗi' }[r.enrollmentStatus]}
-        </Badge>
-      ),
-    },
-    {
-      key: 'isActive',
-      header: 'Hoạt động',
-      render: (r) => <Badge variant={r.isActive ? 'active' : 'inactive'}>{r.isActive ? 'Đang làm' : 'Nghỉ việc'}</Badge>,
-    },
-    {
-      key: 'actions',
-      header: 'Thao tác',
-      render: (r) => (
-        <div className="flex items-center gap-1 flex-wrap">
-          {manage && (
-            <>
-              <button className="btn-icon" title="Sửa" onClick={() => openEdit(r)}>
-                <Pencil size={15} />
-              </button>
-              <button className="btn-icon" title="Đăng ký khuôn mặt" onClick={() => setEnrollId(r.id)}>
-                <Upload size={15} />
-              </button>
-              {r.enrollmentStatus === 'enrolled' && (
-                <>
-                  <Link
-                    to={`${PATHS.enrollmentVerify}?employeeId=${encodeURIComponent(r.id)}`}
-                    className="btn-icon"
-                    title="Kiểm tra đăng ký"
-                  >
-                    <FlaskConical size={15} />
-                  </Link>
-                  {canDelete && (
-                    <button
-                      className="btn-icon text-amber-600"
-                      title="Xóa dữ liệu khuôn mặt"
-                      onClick={() => setRemoveEnrollTarget(r)}
+  const columns: Column<Employee>[] = useMemo(
+    () => [
+      { key: 'id', header: t('employees:columns.employeeId'), width: '100px' },
+      { key: 'fullName', header: t('employees:columns.fullName'), render: (r) => <span className="font-medium">{r.fullName}</span> },
+      { key: 'department', header: t('employees:columns.department'), render: (r) => r.department ?? dash },
+      { key: 'position', header: t('employees:columns.position'), render: (r) => r.position ?? dash },
+      {
+        key: 'enrollmentStatus',
+        header: t('employees:columns.enrollmentStatus'),
+        render: (r) => (
+          <Badge variant={r.enrollmentStatus as 'enrolled' | 'pending' | 'failed'}>
+            {t(ENROLLMENT_STATUS_KEYS[r.enrollmentStatus as keyof typeof ENROLLMENT_STATUS_KEYS])}
+          </Badge>
+        ),
+      },
+      {
+        key: 'isActive',
+        header: t('employees:columns.active'),
+        render: (r) => (
+          <Badge variant={r.isActive ? 'active' : 'inactive'}>
+            {r.isActive ? t('common:status.active') : t('common:status.inactive')}
+          </Badge>
+        ),
+      },
+      {
+        key: 'actions',
+        header: t('common:table.actions'),
+        render: (r) => (
+          <div className="flex items-center gap-1 flex-wrap">
+            {manage && (
+              <>
+                <button className="btn-icon" title={t('common:actions.edit')} onClick={() => openEdit(r)}>
+                  <Pencil size={15} />
+                </button>
+                <button className="btn-icon" title={t('employees:actions.enrollFace')} onClick={() => setEnrollId(r.id)}>
+                  <Upload size={15} />
+                </button>
+                {r.enrollmentStatus === 'enrolled' && (
+                  <>
+                    <Link
+                      to={`${PATHS.enrollmentVerify}?employeeId=${encodeURIComponent(r.id)}`}
+                      className="btn-icon"
+                      title={t('employees:actions.verifyEnroll')}
                     >
-                      <UserX size={15} />
-                    </button>
-                  )}
-                </>
-              )}
-            </>
-          )}
-          {canDelete && (
-            <button className="btn-icon text-danger-600" title="Vô hiệu hóa nhân viên" onClick={() => setDeleteTarget(r)}>
-              <Trash2 size={15} />
-            </button>
-          )}
-        </div>
-      ),
-    },
-  ];
+                      <FlaskConical size={15} />
+                    </Link>
+                    {canDelete && (
+                      <button
+                        className="btn-icon text-amber-600"
+                        title={t('employees:actions.removeFaceData')}
+                        onClick={() => setRemoveEnrollTarget(r)}
+                      >
+                        <UserX size={15} />
+                      </button>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {canDelete && (
+              <button
+                className="btn-icon text-danger-600"
+                title={t('employees:actions.deactivate')}
+                onClick={() => setDeleteTarget(r)}
+              >
+                <Trash2 size={15} />
+              </button>
+            )}
+          </div>
+        ),
+      },
+    ],
+    [t, dash, manage, canDelete],
+  );
 
   return (
     <div>
       <div className="page-header flex items-center justify-between">
-        <h1 className="page-title">Quản lý nhân viên</h1>
+        <h1 className="page-title">{t('employees:title')}</h1>
         {manage && (
           <button className="btn-primary btn-sm" onClick={() => { createForm.reset(); setShowCreate(true); }}>
-            <Plus size={15} /> Thêm nhân viên
+            <Plus size={15} /> {t('employees:add')}
           </button>
         )}
       </div>
@@ -170,41 +190,61 @@ export function EmployeeListView() {
       <div className="px-6">
         <div className="card">
           <div className="px-4 py-3 border-b border-neutral-100 text-sm text-neutral-500">
-            Tổng số: <strong className="text-neutral-800">{employees.length}</strong> nhân viên
+            <Trans
+              i18nKey="employees:totalCount"
+              values={{ count: employees.length }}
+              components={{ strong: <strong className="text-neutral-800" /> }}
+            />
           </div>
-          <DataTable columns={COLUMNS} data={employees} isLoading={isLoading} rowKey={(r) => r.id} emptyMessage="Chưa có nhân viên nào" />
+          <DataTable
+            columns={columns}
+            data={employees}
+            isLoading={isLoading}
+            rowKey={(r) => r.id}
+            emptyMessage={t('employees:empty')}
+          />
         </div>
       </div>
 
-      <Modal isOpen={showCreate} onClose={() => setShowCreate(false)} title="Thêm nhân viên mới">
+      <Modal isOpen={showCreate} onClose={() => setShowCreate(false)} title={t('employees:create.title')}>
         <form onSubmit={createForm.handleSubmit((d) => createMutation.mutate(d))} className="space-y-4">
           <div>
-            <label className="form-label">Mã nhân viên *</label>
-            <input {...createForm.register('id')} className="form-input" placeholder="VD: NV001" />
-            {createForm.formState.errors.id && <p className="text-xs text-danger-600 mt-1">Mã phải là chữ hoa và số (3-16 ký tự)</p>}
+            <label className="form-label">{t('employees:create.employeeId')}</label>
+            <input {...createForm.register('id')} className="form-input" placeholder={t('employees:create.employeeIdPlaceholder')} />
+            {createForm.formState.errors.id && (
+              <p className="text-xs text-danger-600 mt-1">{t('employees:create.employeeIdError')}</p>
+            )}
           </div>
           <div>
-            <label className="form-label">Họ và tên *</label>
+            <label className="form-label">{t('employees:create.fullName')}</label>
             <input {...createForm.register('fullName')} className="form-input" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="form-label">Phòng ban</label>
+              <label className="form-label">{t('employees:columns.department')}</label>
               <input {...createForm.register('department')} className="form-input" />
             </div>
             <div>
-              <label className="form-label">Chức vụ</label>
+              <label className="form-label">{t('employees:columns.position')}</label>
               <input {...createForm.register('position')} className="form-input" />
             </div>
           </div>
           <div className="flex gap-3 pt-2">
-            <button type="button" className="btn-secondary flex-1" onClick={() => setShowCreate(false)}>Hủy</button>
-            <button type="submit" disabled={createForm.formState.isSubmitting} className="btn-primary flex-1 justify-center">Lưu</button>
+            <button type="button" className="btn-secondary flex-1" onClick={() => setShowCreate(false)}>
+              {t('common:actions.cancel')}
+            </button>
+            <button type="submit" disabled={createForm.formState.isSubmitting} className="btn-primary flex-1 justify-center">
+              {t('common:actions.save')}
+            </button>
           </div>
         </form>
       </Modal>
 
-      <Modal isOpen={!!editTarget} onClose={() => setEditTarget(null)} title={`Sửa nhân viên: ${editTarget?.id ?? ''}`}>
+      <Modal
+        isOpen={!!editTarget}
+        onClose={() => setEditTarget(null)}
+        title={t('employees:edit.title', { id: editTarget?.id ?? '' })}
+      >
         <form
           onSubmit={updateForm.handleSubmit((d) => {
             if (!editTarget) return;
@@ -221,26 +261,30 @@ export function EmployeeListView() {
           className="space-y-4"
         >
           <div>
-            <label className="form-label">Họ và tên *</label>
+            <label className="form-label">{t('employees:create.fullName')}</label>
             <input {...updateForm.register('fullName')} className="form-input" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="form-label">Phòng ban</label>
+              <label className="form-label">{t('employees:columns.department')}</label>
               <input {...updateForm.register('department')} className="form-input" />
             </div>
             <div>
-              <label className="form-label">Chức vụ</label>
+              <label className="form-label">{t('employees:columns.position')}</label>
               <input {...updateForm.register('position')} className="form-input" />
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm cursor-pointer">
             <input type="checkbox" {...updateForm.register('isActive')} className="rounded" />
-            Đang làm việc
+            {t('employees:edit.isActive')}
           </label>
           <div className="flex gap-3 pt-2">
-            <button type="button" className="btn-secondary flex-1" onClick={() => setEditTarget(null)}>Hủy</button>
-            <button type="submit" className="btn-primary flex-1 justify-center" disabled={updateMutation.isPending}>Cập nhật</button>
+            <button type="button" className="btn-secondary flex-1" onClick={() => setEditTarget(null)}>
+              {t('common:actions.cancel')}
+            </button>
+            <button type="submit" className="btn-primary flex-1 justify-center" disabled={updateMutation.isPending}>
+              {t('common:actions.update')}
+            </button>
           </div>
         </form>
       </Modal>
@@ -249,9 +293,17 @@ export function EmployeeListView() {
 
       <ConfirmDialog
         isOpen={!!deleteTarget}
-        title="Vô hiệu hóa nhân viên"
-        message={<>Vô hiệu hóa <strong>{deleteTarget?.fullName}</strong> ({deleteTarget?.id})? Dữ liệu khuôn mặt trên AI cũng sẽ bị gỡ.</>}
-        confirmLabel="Vô hiệu hóa"
+        title={t('employees:confirm.deactivateTitle')}
+        message={
+          deleteTarget ? (
+            <Trans
+              i18nKey="employees:confirm.deactivateMessage"
+              values={{ name: deleteTarget.fullName, id: deleteTarget.id }}
+              components={{ strong: <strong /> }}
+            />
+          ) : null
+        }
+        confirmLabel={t('employees:confirm.deactivateLabel')}
         danger
         isLoading={deleteMutation.isPending}
         onCancel={() => setDeleteTarget(null)}
@@ -260,9 +312,17 @@ export function EmployeeListView() {
 
       <ConfirmDialog
         isOpen={!!removeEnrollTarget}
-        title="Xóa đăng ký khuôn mặt"
-        message={<>Gỡ embedding Qdrant của <strong>{removeEnrollTarget?.fullName}</strong>? Trạng thái sẽ về &quot;Chưa đăng ký&quot;.</>}
-        confirmLabel="Xóa đăng ký"
+        title={t('employees:confirm.removeEnrollTitle')}
+        message={
+          removeEnrollTarget ? (
+            <Trans
+              i18nKey="employees:confirm.removeEnrollMessage"
+              values={{ name: removeEnrollTarget.fullName }}
+              components={{ strong: <strong /> }}
+            />
+          ) : null
+        }
+        confirmLabel={t('employees:confirm.removeEnrollLabel')}
         danger
         isLoading={removeEnrollMutation.isPending}
         onCancel={() => setRemoveEnrollTarget(null)}
@@ -273,6 +333,7 @@ export function EmployeeListView() {
 }
 
 function EnrollModal({ employeeId, onClose }: { employeeId: string | null; onClose: () => void }) {
+  const { t } = useTranslation(['employees', 'common']);
   const qc = useQueryClient();
   const [files, setFiles] = useState<FileList | null>(null);
   const [message, setMessage] = useState('');
@@ -289,33 +350,39 @@ function EnrollModal({ employeeId, onClose }: { employeeId: string | null; onClo
   const mutation = useMutation({
     mutationFn: ({ id, files: f }: { id: string; files: FileList }) => api.enrollEmployee(id, f),
     onSuccess: (result) => {
-      setMessage(`✅ Đăng ký thành công — ${result.embeddings_used} ảnh được sử dụng`);
+      setMessage(t('employees:enroll.success', { count: result.embeddings_used }));
       qc.invalidateQueries({ queryKey: ['employees'] });
     },
-    onError: () => setMessage('❌ Đăng ký thất bại. Kiểm tra chất lượng ảnh và thử lại.'),
+    onError: () => setMessage(t('employees:enroll.failed')),
   });
 
   if (!employeeId) return null;
 
   return (
-    <Modal isOpen={true} onClose={onClose} title="Đăng ký khuôn mặt">
+    <Modal isOpen={true} onClose={onClose} title={t('employees:enroll.title')}>
       <div className="space-y-4">
         <p className="text-sm text-neutral-600">
-          Tải lên tối thiểu <strong>{minImages} ảnh</strong>. Sau xử lý cần ít nhất <strong>{minEmb}</strong> ảnh đạt chất lượng embedding.
+          <Trans
+            i18nKey="employees:enroll.hint"
+            values={{ minImages, minEmb }}
+            components={{ strong: <strong /> }}
+          />
         </p>
         <div>
-          <label className="form-label">Chọn ảnh khuôn mặt</label>
+          <label className="form-label">{t('employees:enroll.pickImages')}</label>
           <input type="file" multiple accept="image/*" className="form-input" onChange={(e) => setFiles(e.target.files)} />
         </div>
         {message && <div className="text-sm p-3 rounded bg-neutral-50 border border-neutral-200">{message}</div>}
         <div className="flex gap-3">
-          <button className="btn-secondary flex-1" onClick={onClose}>Đóng</button>
+          <button className="btn-secondary flex-1" onClick={onClose}>
+            {t('common:actions.close')}
+          </button>
           <button
             className="btn-primary flex-1 justify-center"
             disabled={!files || files.length < minImages || mutation.isPending}
             onClick={() => files && mutation.mutate({ id: employeeId, files })}
           >
-            {mutation.isPending ? 'Đang xử lý…' : 'Đăng ký'}
+            {mutation.isPending ? t('common:actions.processing') : t('employees:enroll.submit')}
           </button>
         </div>
       </div>

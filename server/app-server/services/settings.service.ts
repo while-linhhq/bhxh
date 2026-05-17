@@ -32,10 +32,8 @@ function effectiveAsString(key: SettingKey): string {
       return String(s.enrollmentMinEmbeddings);
     case 'num_inference_workers':
       return String(s.numInferenceWorkers);
-    case 'body_track_fps':
-      return String(s.bodyTrackFps);
-    case 'face_recog_fps':
-      return String(s.faceRecogFps);
+    case 'pipeline_fps':
+      return String(s.pipelineFps);
     case 'reid_timeout_seconds':
       return String(s.reidTimeoutSeconds);
     case 'reid_similarity_threshold':

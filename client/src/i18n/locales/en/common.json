@@ -1,5 +1,78 @@
 {
-  "app": {
-    "title": "App"
-  }
+  "brand": {
+    "product": "BHXH Camera",
+    "defaultTitle": "Attendance System",
+    "authTitle": "ATTENDANCE SYSTEM",
+    "authSubtitle": "Vietnam Social Insurance",
+    "footer": "© 2024 Vietnam Social Insurance · Face recognition system"
+  },
+  "language": {
+    "label": "Language",
+    "vi": "Tiếng Việt",
+    "en": "English"
+  },
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirm": "Confirm",
+    "update": "Update",
+    "search": "Search",
+    "add": "Add",
+    "logout": "Log out",
+    "reload": "Reload page",
+    "processing": "Processing…",
+    "saving": "Saving…",
+    "exporting": "Exporting…",
+    "loggingIn": "Signing in…",
+    "running": "Running…"
+  },
+  "table": {
+    "id": "ID",
+    "code": "Code",
+    "actions": "Actions",
+    "location": "Location",
+    "status": "Status",
+    "empty": "No data",
+    "total": "Total",
+    "date": "Date",
+    "realtime": "Realtime"
+  },
+  "status": {
+    "running": "Running",
+    "stopped": "Stopped",
+    "off": "Off",
+    "yes": "Yes",
+    "no": "No",
+    "active": "Active",
+    "inactive": "Inactive",
+    "present": "Present",
+    "late": "Late",
+    "absent": "Absent",
+    "enrolled": "Enrolled",
+    "pending": "Not enrolled",
+    "failed": "Failed",
+    "employee": "Employee",
+    "stranger": "Stranger",
+    "unknown": "Unknown",
+    "stillHere": "Still on site"
+  },
+  "roles": {
+    "admin": "Admin",
+    "manager": "Manager",
+    "viewer": "Viewer"
+  },
+  "error": {
+    "unknown": "Unknown error",
+    "loadPage": "Could not load this screen",
+    "loadPageHint": "Often caused by a network glitch while loading the page bundle. Try reloading.",
+    "generic": "Error: {{message}}"
+  },
+  "confirm": {
+    "defaultTitle": "Confirm"
+  },
+  "dash": "—",
+  "selectPlaceholder": "— Select —"
 }

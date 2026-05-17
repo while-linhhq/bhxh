@@ -1,0 +1,18 @@
+{
+  "live": {
+    "title": "Trace — Live presence",
+    "updated": "Updated: {{time}} · Auto-refresh 10s",
+    "peopleCount": "{{count}} people",
+    "enteredAt": "Entered at {{time}} · {{relative}}",
+    "fromCamera": "from {{camera}}",
+    "empty": "No one is currently present in the system"
+  },
+  "journey": {
+    "title": "Journey lookup",
+    "identityLabel": "Employee ID / subject ID",
+    "identityPlaceholder": "NV001 or STR_abc123",
+    "search": "Search",
+    "resultTitle": "Journey: <strong>{{id}}</strong> on {{date}}",
+    "empty": "No data"
+  }
+}

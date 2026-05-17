@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { format, subDays } from 'date-fns';
 import { Download, FileSpreadsheet } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { http } from '@/services/httpClient';
 
 export function ReportView() {
+  const { t } = useTranslation(['reports', 'common']);
   const today = format(new Date(), 'yyyy-MM-dd');
   const monthStart = format(subDays(new Date(), 30), 'yyyy-MM-dd');
 
@@ -33,32 +35,32 @@ export function ReportView() {
     <div>
       <div className="page-header flex items-center gap-3">
         <FileSpreadsheet size={20} className="text-accent-500" />
-        <h1 className="page-title">Báo cáo chấm công</h1>
+        <h1 className="page-title">{t('reports:title')}</h1>
       </div>
 
       <div className="px-6">
         <div className="card p-6 max-w-lg">
-          <h3 className="mb-5 text-base font-semibold text-neutral-800">Xuất báo cáo Excel</h3>
+          <h3 className="mb-5 text-base font-semibold text-neutral-800">{t('reports:exportTitle')}</h3>
 
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="form-label">Từ ngày</label>
+                <label className="form-label">{t('reports:fromDate')}</label>
                 <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="form-input" max={to} />
               </div>
               <div>
-                <label className="form-label">Đến ngày</label>
+                <label className="form-label">{t('reports:toDate')}</label>
                 <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="form-input" min={from} max={today} />
               </div>
             </div>
 
             <div className="bg-neutral-50 border border-neutral-200 rounded p-4 text-sm text-neutral-600 space-y-1">
-              <p>📋 Nội dung báo cáo bao gồm:</p>
+              <p>📋 {t('reports:includesTitle')}</p>
               <ul className="list-disc list-inside space-y-0.5 text-xs text-neutral-500">
-                <li>Mã nhân viên, họ tên, phòng ban, chức vụ</li>
-                <li>Ngày làm việc, giờ vào, giờ ra</li>
-                <li>Tổng thời gian làm việc (phút)</li>
-                <li>Trạng thái: Có mặt / Đi muộn / Vắng</li>
+                <li>{t('reports:includes.employeeInfo')}</li>
+                <li>{t('reports:includes.times')}</li>
+                <li>{t('reports:includes.duration')}</li>
+                <li>{t('reports:includes.status')}</li>
               </ul>
             </div>
 
@@ -68,7 +70,7 @@ export function ReportView() {
               onClick={handleExport}
             >
               <Download size={16} />
-              {isLoading ? 'Đang xuất…' : 'Xuất file Excel (.xlsx)'}
+              {isLoading ? t('common:actions.exporting') : t('reports:exportButton')}
             </button>
           </div>
         </div>

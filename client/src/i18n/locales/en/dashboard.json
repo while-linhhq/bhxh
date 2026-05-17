@@ -1,0 +1,27 @@
+{
+  "title": "System overview",
+  "stats": {
+    "presentToday": "Present today",
+    "recorded": "/ {{count}} recorded",
+    "totalEmployees": "Total employees",
+    "faceEnrolled": "{{count}} face enrolled",
+    "activeCameras": "Active cameras",
+    "cameraCount": "/ {{count}} cameras",
+    "strangerAlerts": "Stranger alerts"
+  },
+  "cameraFps": {
+    "title": "Cameras — realtime FPS",
+    "name": "Camera name",
+    "captureFps": "Capture FPS",
+    "inferenceFps": "Inference FPS",
+    "empty": "No cameras yet. Add cameras under Camera management."
+  },
+  "recentCheckins": {
+    "title": "Recent check-ins",
+    "waiting": "Waiting for check-in events…"
+  },
+  "strangerPanel": {
+    "title": "Stranger alerts",
+    "empty": "No alerts"
+  }
+}

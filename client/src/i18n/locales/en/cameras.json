@@ -1,0 +1,45 @@
+{
+  "title": "Camera management",
+  "add": "Add camera",
+  "empty": "No cameras yet",
+  "columns": {
+    "cameraId": "Camera ID",
+    "name": "Camera name",
+    "zone": "Zone"
+  },
+  "actions": {
+    "start": "Start camera",
+    "stop": "Stop camera",
+    "deactivate": "Deactivate"
+  },
+  "toast": {
+    "started": "Camera started",
+    "stopped": "Camera stopped",
+    "created": "Camera added",
+    "updated": "Camera updated",
+    "deleted": "Camera removed",
+    "startFailed": "Could not start camera: {{message}}",
+    "stopFailed": "Could not stop camera: {{message}}"
+  },
+  "create": {
+    "title": "New camera",
+    "cameraId": "Camera ID *",
+    "cameraIdPlaceholder": "e.g. cam_entrance",
+    "cameraIdError": "ID must be lowercase letters, digits, _ or - (3–32 chars)",
+    "displayName": "Display name *",
+    "displayNamePlaceholder": "Main entrance camera",
+    "rtspUrl": "RTSP URL *",
+    "rtspPlaceholder": "rtsp://...",
+    "locationPlaceholder": "Floor 1, gate A",
+    "zonePlaceholder": "entrance, office…"
+  },
+  "edit": {
+    "title": "Edit camera: {{id}}",
+    "displayName": "Display name *"
+  },
+  "confirm": {
+    "title": "Deactivate camera",
+    "message": "Deactivate camera <strong>{{name}}</strong> ({{id}})? The AI stream will stop if running.",
+    "label": "Deactivate"
+  }
+}

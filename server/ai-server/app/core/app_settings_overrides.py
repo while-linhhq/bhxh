@@ -15,8 +15,8 @@ APP_SETTINGS_AI_KEYS = (
     'enrollment_min_images',
     'enrollment_min_embeddings',
     'num_inference_workers',
-    'body_track_fps',
-    'face_recog_fps',
+    'pipeline_fps',
+    'body_track_fps',  # legacy — fallback if pipeline_fps unset
     'reid_timeout_seconds',
     'reid_similarity_threshold',
     'face_match_threshold',
@@ -60,6 +60,17 @@ def runtime_int(key: str, default: int, lo: int, hi: int) -> int:
     except ValueError:
         return default
     return max(lo, min(hi, n))
+
+
+def runtime_pipeline_fps() -> int:
+    """Unified capture/inference cadence (Settings UI or PIPELINE_FPS)."""
+    default = settings.pipeline_fps
+    m = _get_map()
+    if (m.get('pipeline_fps') or '').strip():
+        return runtime_int('pipeline_fps', default, 1, 120)
+    if (m.get('body_track_fps') or '').strip():
+        return runtime_int('body_track_fps', default, 1, 120)
+    return default
 
 
 def runtime_float(key: str, default: float, lo: float, hi: float) -> float:
