@@ -23,5 +23,31 @@
   "strangerPanel": {
     "title": "Stranger alerts",
     "empty": "No alerts"
+  },
+  "charts": {
+    "sectionTitle": "Statistics & trends",
+    "tabs": {
+      "day": "Day",
+      "month": "Month",
+      "year": "Year"
+    },
+    "presentAbsent": "Present vs Absent",
+    "checkinByHour": "Arrivals by hour",
+    "departmentAttendance": "Attendance by department",
+    "dailyTrend": "Daily attendance trend",
+    "yearlyOverview": "{{year}} — annual overview",
+    "present": "Present",
+    "absent": "Absent",
+    "strangers": "Stranger alerts",
+    "arrivals": "Arrivals",
+    "attendanceRate": "Attendance rate",
+    "avgAttendanceRate": "Avg. attendance rate",
+    "strangerTotal": "Stranger incidents",
+    "peakDay": "Peak day",
+    "bestMonth": "Best month",
+    "avgDuration": "Avg. duration",
+    "total": "Total",
+    "people": "people",
+    "noData": "No data for this period."
   }
 }

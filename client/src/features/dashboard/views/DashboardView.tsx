@@ -15,6 +15,7 @@ import { listEmployees } from '@/features/employees/services/employees-api';
 import type { Employee } from '@/features/employees/types/employee.types';
 import { asArray } from '@/utils/as-array';
 import { useDashboardStore } from '../store/dashboard-store';
+import { DashboardCharts } from '../components/DashboardCharts';
 
 function formatFps(value: number | undefined, show: boolean, dash: string): string {
   if (!show) return dash;
@@ -148,6 +149,8 @@ export function DashboardView() {
             iconBgClass="bg-danger-500/10"
           />
         </div>
+
+        <DashboardCharts />
 
         <div className="card overflow-hidden mb-6">
           <div className="px-4 py-3 border-b border-neutral-100 flex items-center gap-2">

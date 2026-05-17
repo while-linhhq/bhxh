@@ -23,5 +23,31 @@
   "strangerPanel": {
     "title": "Cảnh báo người lạ",
     "empty": "Không có cảnh báo nào"
+  },
+  "charts": {
+    "sectionTitle": "Thống kê & xu hướng",
+    "tabs": {
+      "day": "Ngày",
+      "month": "Tháng",
+      "year": "Năm"
+    },
+    "presentAbsent": "Có mặt / Vắng mặt",
+    "checkinByHour": "Lượt đến theo giờ",
+    "departmentAttendance": "Chấm công theo phòng ban",
+    "dailyTrend": "Xu hướng chấm công theo ngày",
+    "yearlyOverview": "Tổng quan năm {{year}}",
+    "present": "Có mặt",
+    "absent": "Vắng mặt",
+    "strangers": "Người lạ",
+    "arrivals": "Lượt đến",
+    "attendanceRate": "Tỉ lệ có mặt",
+    "avgAttendanceRate": "Tỉ lệ có mặt trung bình",
+    "strangerTotal": "Tổng người lạ",
+    "peakDay": "Ngày cao nhất",
+    "bestMonth": "Tháng tốt nhất",
+    "avgDuration": "Thời gian TB",
+    "total": "Tổng",
+    "people": "người",
+    "noData": "Không có dữ liệu cho giai đoạn này."
   }
 }
