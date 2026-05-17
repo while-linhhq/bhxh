@@ -49,6 +49,7 @@ model SubjectVisit {
   @@index([globalTrackId, enteredAt])
   @@index([identityId, enteredAt])
   @@index([cameraId, enteredAt])
+  @@index([exitedAt])
   @@map("subject_visits")
 }
 

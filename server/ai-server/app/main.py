@@ -6,6 +6,7 @@ from fastapi_offline import FastAPIOffline
 from app.api.v1.endpoints import cameras as cameras_endpoint
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.managers.trace_recorder import close_stale_visits
 from app.pipeline.inference import load_all_models
 from app.pipeline.orchestrator import Orchestrator
 from app.storage.minio_client import init_buckets
@@ -30,6 +31,7 @@ def create_app() -> FastAPIOffline:
     async def startup() -> None:
         logger.info('Starting AI service…')
         await create_pool()
+        await close_stale_visits()
         init_buckets()
         init_collection()
         load_all_models()

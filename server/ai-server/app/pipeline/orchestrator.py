@@ -229,7 +229,14 @@ class Orchestrator:
                 face_embeddings=face_assignments.get(tp.local_track_id, []),
                 frame=None,
             )
-            global_id = self._track_manager.process(event)
+            global_id, identity_event = self._track_manager.process(event)
+
+            if identity_event:
+                self._run_async(self._trace_recorder.on_identity_confirmed(
+                    global_id,
+                    identity_event['type'],
+                    identity_event['id'],
+                ))
 
             # New track → record entry
             if tp.local_track_id not in prev_ids:

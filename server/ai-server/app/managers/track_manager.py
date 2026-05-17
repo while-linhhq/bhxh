@@ -45,17 +45,23 @@ class TrackManager:
     # Public API
     # ------------------------------------------------------------------ #
 
-    def process(self, event: TrackEvent) -> str:
-        """Main entry point: resolve global ID, update identity votes."""
+    def process(self, event: TrackEvent) -> tuple[str, dict | None]:
+        """Main entry point: resolve global ID, update identity votes.
+
+        Returns (global_id, identity_event) where identity_event is
+        {'type': str, 'id': str} when identity was just confirmed this call,
+        or None if identity was already known or still unresolved.
+        """
         global_id = self._resolve_global_id(event)
+        identity_event: dict | None = None
 
-        # Update identity from face matches
         for embedding in event.face_embeddings:
-            self._vote_identity(global_id, embedding)
+            ev = self._vote_identity(global_id, embedding)
+            if ev is not None and identity_event is None:
+                identity_event = ev
 
-        # Add to active set for this camera
         self._r.sadd(f'cam:{event.camera_id}:active_tracks', global_id)
-        return global_id
+        return global_id, identity_event
 
     def on_track_lost(self, global_id: str, camera_id: str) -> None:
         """Called when ByteTrack loses a track ID."""
@@ -148,11 +154,11 @@ class TrackManager:
     # Identity vote system
     # ------------------------------------------------------------------ #
 
-    def _vote_identity(self, global_id: str, face_embedding: list[float]) -> None:
+    def _vote_identity(self, global_id: str, face_embedding: list[float]) -> dict | None:
         # Skip if already confirmed
         current_type = self._r.hget(f'track:{global_id}', 'identity_type')
         if current_type in ('employee', 'stranger'):
-            return
+            return None
 
         from app.storage import vector_db
         result = vector_db.search(face_embedding, top_k=1)
@@ -172,6 +178,13 @@ class TrackManager:
         self._r.expire(votes_key, 300)
 
         self._evaluate_votes(global_id, votes_key)
+
+        # Return event if identity was just confirmed this call
+        new_type = self._r.hget(f'track:{global_id}', 'identity_type')
+        if new_type in ('employee', 'stranger'):
+            new_id = self._r.hget(f'track:{global_id}', 'identity_id') or ''
+            return {'type': new_type, 'id': new_id}
+        return None
 
     def _evaluate_votes(self, global_id: str, votes_key: str) -> None:
         raw_votes = self._r.lrange(votes_key, 0, -1)

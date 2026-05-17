@@ -37,12 +37,20 @@ class TraceRecorder:
         async with acquire() as conn:
             prev = await conn.fetchrow(
                 """
-                SELECT camera_id FROM subject_visits
+                SELECT id, camera_id FROM subject_visits
                 WHERE global_track_id = $1 AND exited_at IS NOT NULL
                 ORDER BY exited_at DESC LIMIT 1
                 """,
                 global_track_id,
             )
+
+            # Back-fill next_camera on the visit the person just left
+            if prev:
+                await conn.execute(
+                    'UPDATE subject_visits SET next_camera = $1 WHERE id = $2',
+                    camera_id,
+                    prev['id'],
+                )
 
             visit_id: str = await conn.fetchval(
                 """
@@ -157,6 +165,35 @@ class TraceRecorder:
             logger.error('Snapshot save failed for visit %s: %s', visit_id, exc)
 
     # ------------------------------------------------------------------ #
+    # Identity confirmation — update visits + trigger attendance
+    # ------------------------------------------------------------------ #
+
+    async def on_identity_confirmed(
+        self,
+        global_track_id: str,
+        identity_type: str,
+        identity_id: str,
+    ) -> None:
+        """Update all 'unknown' visits for this track, then upsert attendance."""
+        async with acquire() as conn:
+            await conn.execute(
+                """
+                UPDATE subject_visits
+                SET identity_type = $1, identity_id = $2
+                WHERE global_track_id = $3 AND identity_type = 'unknown'
+                """,
+                identity_type,
+                identity_id or None,
+                global_track_id,
+            )
+        if identity_type == 'employee' and identity_id:
+            await self._upsert_attendance(identity_id)
+        logger.info(
+            'Identity confirmed for track %s: %s/%s',
+            global_track_id, identity_type, identity_id,
+        )
+
+    # ------------------------------------------------------------------ #
     # Attendance aggregation
     # ------------------------------------------------------------------ #
 
@@ -184,11 +221,27 @@ class TraceRecorder:
                     DO UPDATE SET
                         last_seen_at = EXCLUDED.last_seen_at,
                         last_camera  = EXCLUDED.last_camera,
-                        total_duration_seconds = EXTRACT(EPOCH FROM
-                            (EXCLUDED.last_seen_at - attendance_records.first_seen_at))::INTEGER
+                        total_duration_seconds = (
+                            SELECT COALESCE(SUM(
+                                EXTRACT(EPOCH FROM (COALESCE(sv.exited_at, now()) - sv.entered_at))
+                            ), 0)::INTEGER
+                            FROM subject_visits sv
+                            WHERE sv.identity_id = $1
+                              AND sv.identity_type = 'employee'
+                              AND sv.entered_at::date = $2
+                        )
                     """,
                     employee_id,
                     today,
                 )
         except Exception as exc:
             logger.error('Attendance upsert failed for %s: %s', employee_id, exc)
+
+
+async def close_stale_visits() -> None:
+    """Close open subject_visits left by a previous server run (ghost-presence cleanup)."""
+    async with acquire() as conn:
+        result = await conn.execute(
+            "UPDATE subject_visits SET exited_at = now() WHERE exited_at IS NULL"
+        )
+    logger.info('Startup ghost-visit cleanup: %s', result)
