@@ -1,8 +1,8 @@
 {
   "dashboard": "Dashboard",
-  "employees": "Employees",
+  "members": "Members",
   "enrollmentVerify": "Enrollment check",
-  "attendance": "Attendance",
+  "attendance": "Presence",
   "cameras": "Cameras",
   "cameraTopology": "Camera topology",
   "traceLive": "Live presence",

@@ -5,10 +5,11 @@
 import type { Server as SocketServer } from 'socket.io';
 
 import { broadcastCameraStats, type CameraStatsSsePayload } from './camera-stats-sse.js';
+import { debugPreviewRoom } from './socket.js';
 import { redisSub } from './redis.js';
 import { logger } from '../utils/logger.js';
 
-const CHANNELS = ['checkin_event', 'stranger_alert', 'camera_stats'] as const;
+const CHANNELS = ['checkin_event', 'stranger_alert', 'camera_stats', 'debug_frame'] as const;
 
 export async function startEventSubscriber(io: SocketServer): Promise<void> {
   if (redisSub.status !== 'ready') {
@@ -52,6 +53,16 @@ export async function startEventSubscriber(io: SocketServer): Promise<void> {
           timestamp: typeof data.timestamp === 'number' ? data.timestamp : Date.now() / 1000,
         };
         broadcastCameraStats(payload);
+        return;
+      }
+
+      if (channel === 'debug_frame') {
+        const cameraId = typeof data.cameraId === 'string' ? data.cameraId : '';
+        if (!cameraId) {
+          logger.warn({ channel }, 'debug_frame missing cameraId');
+          return;
+        }
+        io.to(debugPreviewRoom(cameraId)).emit('debug_frame', data);
       }
     } catch (err) {
       logger.warn({ err, channel }, 'Redis message parse/handle failed');

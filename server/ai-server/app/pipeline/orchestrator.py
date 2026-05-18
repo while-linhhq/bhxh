@@ -17,6 +17,7 @@ from app.pipeline.camera_metrics import metrics
 from app.pipeline.capture import FRAME_QUEUE_MAXSIZE, CameraCapture
 from app.pipeline.frame_utils import for_inference, for_trace_snapshot
 from app.pipeline.inference import InferenceWorkerPool
+from app.pipeline.debug_preview import debug_preview
 from app.pipeline.tracker import CameraTracker
 
 logger = logging.getLogger(__name__)
@@ -96,6 +97,7 @@ class Orchestrator:
         self._prev_track_ids.pop(camera_id, None)
         self._inflight_per_camera.pop(camera_id, None)
         self._latest_frames.pop(camera_id, None)
+        debug_preview.set_enabled(camera_id, False)
         metrics.remove_camera(camera_id)
         logger.info('Camera %s stopped', camera_id)
 
@@ -189,7 +191,7 @@ class Orchestrator:
         if tracker is None:
             return
 
-        # ByteTrack (Ultralytics 8.4+) expects the same YOLO ``Boxes`` as the detector output
+        # ByteTrack expects the same YOLO ``Boxes`` as the detector output (YOLO26 / Ultralytics 8.4+)
         tracked = tracker.update(result.get('yolo_boxes'), frame)
 
         current_ids = {t.local_track_id for t in tracked}
@@ -213,6 +215,8 @@ class Orchestrator:
             if nearest_id is not None:
                 face_assignments.setdefault(nearest_id, []).append(face['embedding'])
 
+        preview_track_meta: dict[int, dict[str, str]] = {}
+
         for tp in tracked:
             appearance_vec = None
             skeleton_vec = None
@@ -234,6 +238,13 @@ class Orchestrator:
             )
             global_id, identity_event = self._track_manager.process(event)
 
+            info = self._track_manager.get_track_info(global_id)
+            preview_track_meta[tp.local_track_id] = {
+                'globalId': global_id,
+                'identityType': str(info.get('identity_type') or 'unknown'),
+                'identityId': str(info.get('identity_id') or ''),
+            }
+
             if identity_event:
                 self._run_async(self._trace_recorder.on_identity_confirmed(
                     global_id,
@@ -243,14 +254,23 @@ class Orchestrator:
 
             # New track → record entry
             if tp.local_track_id not in prev_ids:
-                info = self._track_manager.get_track_info(global_id)
                 self._run_async(self._trace_recorder.on_enter(
                     global_id,
                     camera_id,
-                    info.get('identity_type', 'unknown'),
-                    info.get('identity_id', ''),
+                    preview_track_meta[tp.local_track_id]['identityType'],
+                    preview_track_meta[tp.local_track_id]['identityId'],
                     for_trace_snapshot(frame),
                 ))
+
+        debug_preview.maybe_publish(
+            camera_id,
+            frame,
+            timestamp,
+            persons,
+            faces,
+            tracked,
+            preview_track_meta,
+        )
 
     def _assign_face_to_person(
         self,

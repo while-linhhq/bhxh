@@ -6,23 +6,38 @@ datasource db {
   provider = "postgresql"
 }
 
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  employees Employee[]
+
+  @@map("roles")
+}
+
 model Employee {
-  id               String    @id
+  id               String    @id @default(uuid())
   fullName         String    @map("full_name")
   department       String?
   position         String?
+  roleId           String?   @map("role_id")
   enrolledAt       DateTime? @map("enrolled_at")
   isActive         Boolean   @default(true) @map("is_active")
   enrollmentStatus String    @default("pending") @map("enrollment_status")
   createdAt        DateTime  @default(now()) @map("created_at")
 
+  role              Role?              @relation(fields: [roleId], references: [id])
   attendanceRecords AttendanceRecord[]
 
   @@map("employees")
 }
 
 model Camera {
-  id        String   @id
+  id        String   @id @default(uuid())
   name      String
   location  String?
   rtspUrl   String   @map("rtsp_url")
@@ -73,7 +88,7 @@ model AttendanceRecord {
 }
 
 model Stranger {
-  id           String   @id
+  id           String   @id @default(uuid())
   firstSeenAt  DateTime @map("first_seen_at")
   firstCamera  String?  @map("first_camera")
   isResolved   Boolean  @default(false) @map("is_resolved")

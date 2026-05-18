@@ -20,11 +20,14 @@ function formatDuration(seconds: number | null, dash: string) {
   return `${h}h ${m}m`;
 }
 
-const STATUS_KEYS = {
-  present: 'common:status.present',
-  late: 'common:status.late',
-  absent: 'common:status.absent',
-} as const;
+function presenceLabel(status: AttendanceRecord['status'], t: (key: string) => string) {
+  if (status === 'absent') return t('common:status.absent');
+  return t('common:status.present');
+}
+
+function presenceVariant(status: AttendanceRecord['status']): 'present' | 'absent' {
+  return status === 'absent' ? 'absent' : 'present';
+}
 
 export function AttendanceView() {
   const { t } = useTranslation(['attendance', 'common']);
@@ -51,8 +54,8 @@ export function AttendanceView() {
         key: 'status',
         header: t('common:table.status'),
         render: (r) => (
-          <Badge variant={r.status as 'present' | 'late' | 'absent'}>
-            {t(STATUS_KEYS[r.status as keyof typeof STATUS_KEYS])}
+          <Badge variant={presenceVariant(r.status)}>
+            {presenceLabel(r.status, t)}
           </Badge>
         ),
       },
@@ -60,8 +63,9 @@ export function AttendanceView() {
     [t, dash],
   );
 
-  const present = records.filter((r) => r.status === 'present').length;
-  const late = records.filter((r) => r.status === 'late').length;
+  const presentCount = records.filter((r) => r.status !== 'absent').length;
+  const isToday = date === today;
+  const presentSummaryKey = isToday ? 'attendance:summary.presentToday' : 'attendance:summary.presentOnDate';
 
   return (
     <div>
@@ -80,12 +84,8 @@ export function AttendanceView() {
             <span className="text-sm text-neutral-500">{t('attendance:summary.total')}</span>
           </div>
           <div className="card px-5 py-3 flex items-center gap-3">
-            <span className="text-2xl font-bold text-success-600">{present}</span>
-            <span className="text-sm text-neutral-500">{t('attendance:summary.present')}</span>
-          </div>
-          <div className="card px-5 py-3 flex items-center gap-3">
-            <span className="text-2xl font-bold text-warning-500">{late}</span>
-            <span className="text-sm text-neutral-500">{t('attendance:summary.late')}</span>
+            <span className="text-2xl font-bold text-success-600">{presentCount}</span>
+            <span className="text-sm text-neutral-500">{t(presentSummaryKey)}</span>
           </div>
         </div>
 

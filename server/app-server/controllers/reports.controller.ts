@@ -51,7 +51,7 @@ export const attendanceReport = asyncHandler(async (req: Request, res: Response)
       firstSeenAt: rec.firstSeenAt ? rec.firstSeenAt.toLocaleTimeString('vi-VN') : '',
       lastSeenAt: rec.lastSeenAt ? rec.lastSeenAt.toLocaleTimeString('vi-VN') : '',
       totalMinutes: rec.totalDurationSeconds ? Math.round(rec.totalDurationSeconds / 60) : '',
-      status: rec.status === 'present' ? 'Có mặt' : rec.status === 'late' ? 'Muộn' : 'Vắng',
+      status: rec.status === 'absent' ? 'Vắng' : 'Có mặt',
     });
   }
 

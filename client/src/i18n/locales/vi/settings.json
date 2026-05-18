@@ -1,142 +1,322 @@
 {
   "title": "Cấu hình hệ thống",
-  "subtitle": "Các giá trị tương ứng biến môi trường (.env). Không lưu mật khẩu, JWT secret hay chuỗi kết nối DB/Redis — vẫn chỉnh trong file .env trên server.",
+  "subtitle": "Tham số lưu trong database (app_settings) có thể chỉnh tại đây. Mật khẩu, JWT secret, chuỗi kết nối DB/Redis và nhiều knob GPU/RTSP chỉ có trong file .env trên server — xem mục cuối trang.",
   "buildHint": "Client build: <code>VITE_API_BASE_URL</code> = {{apiUrl}} · <code>VITE_WS_URL</code> = {{wsUrl}}",
   "wsDefault": "(mặc định cùng host API)",
-  "effective": "Đang hiệu lực: <mono>{{value}}</mono>",
-  "notInDb": " · (chưa ghi DB — dùng mặc định/.env)",
+  "effectiveInline": "Đang hiệu lực: {{value}}",
+  "notInDb": "chưa ghi DB",
   "saveButton": "Lưu cấu hình",
   "loadError": "Không tải được cấu hình. Chỉ tài khoản admin mới xem được trang này.",
   "updateFailed": "Cập nhật thất bại",
-  "saveSuccess": "Đã lưu. CORS, JWT, URL AI và tham số AI trong DB áp dụng trong vài giây (ai-server cache ~15s); số worker suy luận cần khởi động lại ai-server.",
+  "saveSuccess": "Đã lưu. Tham số AI trong DB áp dụng sau ~15 giây (cache ai-server). Worker suy luận cần khởi động lại ai-server; ByteTrack cần stop/start camera.",
+  "navTitle": "Nhóm cấu hình",
+  "envOnlyNav": "Chỉ .env",
+  "envOnlyTitle": "Tham số chỉ cấu hình qua .env",
+  "envOnlySubtitle": "Không lưu trong admin UI. Chỉnh trong server/ai-server/.env hoặc server/app-server/.env rồi khởi động lại service tương ứng.",
   "categories": {
     "app": "Ứng dụng",
     "security": "Bảo mật & CORS",
-    "integrations": "Tích hợp",
-    "storage": "MinIO / lưu trữ",
-    "ai": "AI — suy luận & đăng ký khuôn mặt",
-    "tracking": "Theo dõi (ByteTrack)"
+    "integrations": "Tích hợp dịch vụ",
+    "storage": "Lưu trữ MinIO",
+    "pipeline": "Pipeline AI — hiệu năng",
+    "enrollment": "Đăng ký khuôn mặt",
+    "face": "Nhận diện khuôn mặt (vote)",
+    "stranger": "Người lạ",
+    "reid": "Re-ID — cùng một người (body)",
+    "pose": "Pose / skeleton",
+    "tracking": "Theo dõi bbox (ByteTrack)"
+  },
+  "categoryDesc": {
+    "app": "Branding và tên hiển thị trên giao diện web.",
+    "security": "CORS và thời hạn JWT cho app-server.",
+    "integrations": "URL gọi sang ai-server từ app-server.",
+    "storage": "Tên bucket và endpoint MinIO (secret vẫn ở .env).",
+    "pipeline": "Tần suất xử lý frame và số worker GPU — ảnh hưởng độ trễ và tải GPU.",
+    "enrollment": "Quy tắc tối thiểu khi upload ảnh đăng ký nhân viên.",
+    "face": "Vote mặt so với Qdrant để xác nhận nhân viên trên một track (global_id).",
+    "stranger": "Khi không khớp gallery sau đủ vote → ghi nhận người lạ.",
+    "reid": "Ghép lại track khi ByteTrack mất ID: OSNet appearance, skeleton, handoff camera.",
+    "pose": "Lọc keypoint YOLO pose trước khi tính vector skeleton.",
+    "tracking": "ByteTrack — giữ local track_id khi YOLO chớp tắt vài frame."
+  },
+  "sections": {
+    "branding": "Branding",
+    "cors": "CORS",
+    "jwt": "JWT",
+    "services": "Dịch vụ",
+    "connection": "Kết nối",
+    "buckets": "Bucket",
+    "throughput": "Thông lượng",
+    "rules": "Quy tắc",
+    "voting": "Vote & ngưỡng",
+    "appearance": "Appearance (OSNet)",
+    "performance": "Giới hạn GPU",
+    "combined": "Kết hợp body + pose",
+    "handoff": "Handoff camera",
+    "keypoints": "Keypoint pose",
+    "bytetrack": "ByteTrack"
+  },
+  "applyMode": {
+    "immediate": "Áp dụng ngay trên app-server",
+    "ai_cache": "AI-server đọc DB sau ~15 giây",
+    "ai_restart": "Cần khởi động lại ai-server",
+    "camera_restart": "Cần stop/start camera trên ai-server",
+    "app_restart": "Cần khởi động lại app-server (CORS)"
+  },
+  "applyModeShort": {
+    "immediate": "Ngay",
+    "ai_cache": "~15s AI",
+    "ai_restart": "Restart AI",
+    "camera_restart": "Restart cam",
+    "app_restart": "Restart app"
+  },
+  "envOnlyCategories": {
+    "infra": "Hạ tầng & kết nối",
+    "pipeline": "Pipeline & RTSP",
+    "detection": "YOLO / phát hiện",
+    "debug": "Debug preview dashboard",
+    "secrets": "Bí mật (không lưu DB)"
+  },
+  "notes": {
+    "cameraTopologyTitle": "camera_topology (JSON trong app_settings)",
+    "cameraTopologyBody": "Map camera kề nhau để handoff danh tính khi chuyển góc (không cần vote lại mặt). Ví dụ: {\"cam-a\": {\"cam-b\": {\"max_transit_sec\": 90}}}. Chưa có form UI — insert/update trực tiếp bảng app_settings, key camera_topology."
   },
   "fields": {
     "app_title": {
       "label": "Tên hiển thị ứng dụng",
-      "hint": "Tiêu đề trình duyệt & branding (tương đương VITE_APP_TITLE)."
+      "hint": "Tiêu đề tab trình duyệt và branding.",
+      "detail": "Tương đương VITE_APP_TITLE. Client đọc qua API public settings sau khi đăng nhập / bootstrap."
     },
     "cors_origin": {
       "label": "CORS allowed origins",
-      "hint": "Danh sách origin cách nhau bởi dấu phẩy. Để trống = dùng biến môi trường CORS_ORIGIN khi khởi động."
+      "hint": "Danh sách origin, cách nhau bởi dấu phẩy.",
+      "detail": "App-server chỉ chấp nhận request từ các origin này. Để trống = fallback biến CORS_ORIGIN lúc khởi động. Sau khi đổi thường cần restart app-server để middleware CORS nạp lại."
     },
     "jwt_access_expires": {
       "label": "Thời hạn access token",
-      "hint": "Định dạng thời gian JWT (vd. 15m, 1h, 7d). Tương đương JWT_EXPIRES_IN."
+      "hint": "Định dạng: số + đơn vị s/m/h/d (vd. 15m).",
+      "detail": "JWT ngắn hạn gửi kèm mọi API call. Token mới áp dụng cho phiên đăng nhập sau khi lưu."
     },
     "jwt_refresh_expires": {
       "label": "Thời hạn refresh token",
-      "hint": "Tương đương JWT_REFRESH_EXPIRES_IN."
+      "hint": "Cùng định dạng với access token.",
+      "detail": "Dùng để lấy access token mới khi hết hạn mà không bắt user login lại."
     },
     "ai_service_url": {
       "label": "URL AI service",
-      "hint": "Base URL FastAPI ai-server (AI_SERVICE_URL)."
-    },
-    "enrollment_min_images": {
-      "label": "Đăng ký khuôn mặt — tối thiểu số ảnh tải lên",
-      "hint": "Số file ảnh tối thiểu mỗi lần enroll. Phải ≥ “tối thiểu embedding đạt chất lượng”."
-    },
-    "enrollment_min_embeddings": {
-      "label": "Đăng ký khuôn mặt — tối thiểu ảnh có embedding đạt chất lượng",
-      "hint": "Sau khi phát hiện khuôn mặt/lọc chất lượng, cần ít nhất N embedding (mặc định 3)."
-    },
-    "num_inference_workers": {
-      "label": "Số worker suy luận (GPU pool)",
-      "hint": "NUM_INFERENCE_WORKERS. Thay đổi trong DB: cần khởi động lại ai-server để áp dụng."
-    },
-    "pipeline_fps": {
-      "label": "Pipeline FPS (capture + AI)",
-      "hint": "PIPELINE_FPS — số frame/giây qua pipeline (capture, YOLO, face, Re-ID). Độ phân giải frame: INFERENCE_MAX_WIDTH trong ai-server .env (0 = full RTSP)."
-    },
-    "reid_timeout_seconds": {
-      "label": "Re-ID — cửa sổ thời gian (giây)",
-      "hint": "REID_TIMEOUT_SECONDS."
-    },
-    "reid_similarity_threshold": {
-      "label": "Re-ID — ngưỡng cosine similarity",
-      "hint": "REID_SIMILARITY_THRESHOLD (0–1)."
-    },
-    "face_match_threshold": {
-      "label": "Nhận diện — ngưỡng vote khớp employee",
-      "hint": "FACE_MATCH_THRESHOLD (0–1)."
-    },
-    "face_confirm_threshold": {
-      "label": "Nhận diện — ngưỡng xác nhận employee",
-      "hint": "FACE_CONFIRM_THRESHOLD (0–1)."
-    },
-    "face_confirm_min_votes": {
-      "label": "Nhận diện — số vote tối thiểu để xác nhận",
-      "hint": "FACE_CONFIRM_MIN_VOTES."
-    },
-    "combined_reid_threshold": {
-      "label": "ReID — ngưỡng điểm kết hợp (appearance + skeleton)",
-      "hint": "COMBINED_REID_THRESHOLD (0–1). Áp dụng trong ~15 giây, không cần khởi động lại."
-    },
-    "skeleton_weight": {
-      "label": "ReID — trọng số skeleton trong điểm kết hợp",
-      "hint": "SKELETON_WEIGHT (0–1). 0 = chỉ appearance, 1 = chỉ skeleton. Áp dụng trong ~15 giây."
-    },
-    "handoff_skeleton_threshold": {
-      "label": "Handoff — ngưỡng skeleton khi chuyển camera",
-      "hint": "HANDOFF_SKELETON_THRESHOLD (0–1). Skeleton similarity tối thiểu để nhận handoff token. Áp dụng trong ~15 giây."
-    },
-    "face_quality_threshold": {
-      "label": "Nhận diện — ngưỡng chất lượng khuôn mặt",
-      "hint": "FACE_QUALITY_THRESHOLD (0–1). Khuôn mặt có chất lượng thấp hơn ngưỡng này sẽ bị bỏ qua. Áp dụng trong ~15 giây."
-    },
-    "max_reid_persons": {
-      "label": "ReID — số người tối đa xử lý mỗi frame",
-      "hint": "MAX_REID_PERSONS (1–10). Giới hạn số người được ReID trong một frame để tiết kiệm GPU. Áp dụng trong ~15 giây."
-    },
-    "skeleton_conf_threshold": {
-      "label": "Skeleton — ngưỡng confidence keypoint",
-      "hint": "SKELETON_CONF_THRESHOLD (0–1). Keypoint có confidence thấp hơn ngưỡng này sẽ bị loại khi tính skeleton descriptor. Áp dụng trong ~15 giây."
-    },
-    "bytetrack_high_thresh": {
-      "label": "ByteTrack — high detection threshold",
-      "hint": "BYTETRACK_HIGH_THRESH (0–1). Phát hiện người có confidence ≥ ngưỡng này mới vào pool chính. Yêu cầu dừng và khởi động lại camera."
-    },
-    "bytetrack_low_thresh": {
-      "label": "ByteTrack — low detection threshold",
-      "hint": "BYTETRACK_LOW_THRESH (0–1). Phát hiện trong khoảng [low, high) dùng cho track recovery. Yêu cầu dừng và khởi động lại camera."
-    },
-    "bytetrack_new_track_thresh": {
-      "label": "ByteTrack — new track threshold",
-      "hint": "BYTETRACK_NEW_TRACK_THRESH (0–1). Ngưỡng confidence để khởi tạo track mới. Yêu cầu dừng và khởi động lại camera."
-    },
-    "bytetrack_buffer": {
-      "label": "ByteTrack — track buffer (frames)",
-      "hint": "BYTETRACK_BUFFER (1–300). Số frame giữ track khi mất phát hiện trước khi xóa. Yêu cầu dừng và khởi động lại camera."
-    },
-    "bytetrack_match_thresh": {
-      "label": "ByteTrack — IoU match threshold",
-      "hint": "BYTETRACK_MATCH_THRESH (0–1). Ngưỡng IoU để ghép detection với track hiện có. Yêu cầu dừng và khởi động lại camera."
+      "hint": "Base URL FastAPI ai-server.",
+      "detail": "App-server proxy: start/stop camera, enroll, debug preview. Ví dụ http://localhost:8000"
     },
     "minio_endpoint": {
       "label": "MinIO endpoint",
-      "hint": "host:port API S3 (MINIO_ENDPOINT). Secret vẫn chỉ trong .env."
+      "hint": "host:port API S3.",
+      "detail": "Chỉ tên host/port; access key và secret key vẫn trong .env."
     },
     "minio_bucket_snapshots": {
       "label": "Bucket snapshots",
-      "hint": "MINIO_BUCKET_SNAPSHOTS"
+      "hint": "Ảnh nhận diện theo visit (TTL lifecycle).",
+      "detail": "Đường dẫn dạng employees/{id}/... hoặc strangers/{id}/..."
     },
     "minio_bucket_enrollment": {
       "label": "Bucket face-enrollment",
-      "hint": "MINIO_BUCKET_ENROLLMENT"
+      "hint": "Ảnh gốc + crop khi enroll nhân viên.",
+      "detail": "Lưu vĩnh viễn đến khi off-board; dùng tính lại embedding khi đổi model."
     },
     "minio_bucket_face_training": {
       "label": "Bucket face-training",
-      "hint": "MINIO_BUCKET_FACE_TRAINING"
+      "hint": "Audit dataset / retrain.",
+      "detail": "Bản ghi bất biến mỗi lần upload enroll và snapshot nhận diện."
     },
     "minio_bucket_models": {
       "label": "Bucket model-registry",
-      "hint": "MINIO_BUCKET_MODELS"
+      "hint": "Artifact model (nếu dùng).",
+      "detail": "Registry trọng số / export — tùy quy trình triển khai."
+    },
+    "pipeline_fps": {
+      "label": "Pipeline FPS",
+      "hint": "Số frame/giây qua capture + YOLO + face + Re-ID.",
+      "detail": "Càng cao càng nhiều vote mặt và cập nhật track, nhưng tăng tải GPU/RAM. Độ phân giải frame do INFERENCE_MAX_WIDTH trong ai-server .env (0 = full RTSP)."
+    },
+    "num_inference_workers": {
+      "label": "Số worker suy luận",
+      "hint": "Thread pool infer; GPU vẫn xử lý tuần tự 1 job.",
+      "detail": "Tăng >1 hiếm khi nhanh hơn nhưng tốn RAM. Đổi trong DB cần restart ai-server."
+    },
+    "enrollment_min_images": {
+      "label": "Tối thiểu ảnh upload",
+      "hint": "Số file tối thiểu mỗi lần enroll.",
+      "detail": "Phải ≥ enrollment_min_embeddings. API trả 400 nếu thiếu."
+    },
+    "enrollment_min_embeddings": {
+      "label": "Tối thiểu ảnh có mặt",
+      "hint": "Sau detect InsightFace, cần ít nhất N embedding.",
+      "detail": "Ảnh không detect được mặt bị bỏ qua. Mean embedding được upsert Qdrant."
+    },
+    "face_match_threshold": {
+      "label": "Ngưỡng vote — ứng viên employee",
+      "hint": "Cosine Qdrant ≥ ngưỡng mới tính là vote hợp lệ.",
+      "detail": "Mỗi frame có mặt trên track tạo 1 vote. Vote dưới ngưỡng không được đếm vào ứng viên nhân viên."
+    },
+    "face_confirm_threshold": {
+      "label": "Ngưỡng xác nhận employee",
+      "hint": "Điểm trung bình vote của employee thắng.",
+      "detail": "Cùng với face_confirm_min_votes: employee thắng phải đủ số vote VÀ avg score ≥ ngưỡng này mới publish checkin."
+    },
+    "face_confirm_min_votes": {
+      "label": "Số vote tối thiểu xác nhận employee",
+      "hint": "Số lần nhìn thấy mặt + match trước khi chốt danh tính.",
+      "detail": "Ví dụ 3 vote @ 15 FPS ≈ 0.2s nếu mỗi frame đều có mặt (thực tế phụ thuộc góc/liveness). Chốt một lần — track không vote lại."
+    },
+    "stranger_mark_min_votes": {
+      "label": "Số vote để ghi nhận người lạ",
+      "hint": "Khi đủ vote mà không có employee đạt face_match_threshold.",
+      "detail": "Phải ≥ face_confirm_min_votes. Sau khi mark stranger, visit subject_visits cập nhật identity_type=stranger và phát stranger_alert qua WebSocket."
+    },
+    "reid_timeout_seconds": {
+      "label": "Cửa sổ Re-ID (giây)",
+      "hint": "Thời gian track lost vẫn được so khớp embedding.",
+      "detail": "Sau khi ByteTrack mất local id, global track vào Redis lost_tracks. Track mới trong cửa sổ này có thể ghép lại cùng global_id qua OSNet/skeleton."
+    },
+    "reid_similarity_threshold": {
+      "label": "Ngưỡng Re-ID appearance",
+      "hint": "Cosine OSNet khi chỉ dùng body embedding.",
+      "detail": "Áp dụng khi không có skeleton đủ tin cậy. Cao hơn = khó ghép lại, ít nhầm người; thấp hơn = bám track tốt hơn, dễ nhầm."
+    },
+    "max_reid_persons": {
+      "label": "Số người Re-ID tối đa / frame",
+      "hint": "Chỉ N bbox conf cao nhất được extract OSNet + skeleton.",
+      "detail": "Đám đông: người conf thấp có track ByteTrack nhưng có thể thiếu appearance_vec frame đó."
+    },
+    "combined_reid_threshold": {
+      "label": "Ngưỡng Re-ID kết hợp",
+      "hint": "Score = (1-w)*appearance + w*skeleton.",
+      "detail": "Dùng khi cả OSNet và skeleton vector đều có. Thường thấp hơn reid_similarity_threshold vì skeleton ít discriminative hơn texture."
+    },
+    "skeleton_weight": {
+      "label": "Trọng số skeleton trong Re-ID",
+      "hint": "0 = chỉ appearance, 1 = chỉ skeleton.",
+      "detail": "Skeleton (tỷ lệ thân/chân) ổn định góc camera, hữu ích đồng phục; ít phân biệt cá nhân hơn OSNet."
+    },
+    "handoff_skeleton_threshold": {
+      "label": "Ngưỡng skeleton — handoff camera",
+      "hint": "Khi nhiều token handoff trên camera đích.",
+      "detail": "Employee đã xác nhận ở camera A ghi token Redis cho camera kề. Camera B consume token; skeleton chọn đúng người nếu nhiều token cùng lúc."
+    },
+    "skeleton_conf_threshold": {
+      "label": "Ngưỡng conf keypoint pose",
+      "hint": "Keypoint YOLO dưới ngưỡng bị loại.",
+      "detail": "Ảnh hưởng vector skeleton và overlay debug (cạnh pose vẽ khi conf ≥ ~0.3 trên FE). Góc xa / mờ → ít keypoint hợp lệ."
+    },
+    "bytetrack_high_thresh": {
+      "label": "ByteTrack — high conf",
+      "hint": "Detection ≥ ngưỡng vào pool chính.",
+      "detail": "Pool high dùng match track ổn định. Restart camera để tracker init lại."
+    },
+    "bytetrack_low_thresh": {
+      "label": "ByteTrack — low conf",
+      "hint": "Detection [low, high) dùng recovery track.",
+      "detail": "Giúp giữ track khi conf tạm thời giảm. Quá thấp → nhiễu bbox."
+    },
+    "bytetrack_new_track_thresh": {
+      "label": "ByteTrack — tạo track mới",
+      "hint": "Conf tối thiểu để sinh local_track_id mới.",
+      "detail": "Cao → ít track spurious; thấp → bắt người xa hơn nhưng dễ ID nhảy."
+    },
+    "bytetrack_buffer": {
+      "label": "ByteTrack — buffer (frames)",
+      "hint": "Giữ track khi mất detection.",
+      "detail": "Tương đương số frame chịu được không có box YOLO trước khi xóa track. Buffer lớn = chịu occlusion lâu hơn."
+    },
+    "bytetrack_match_thresh": {
+      "label": "ByteTrack — IoU match",
+      "hint": "IoU tối thiểu ghép det ↔ track.",
+      "detail": "Giống tinh thần IoU tracking dự án tàu: association theo vị trí bbox liên tiếp. Khác Re-ID embedding (dùng khi track đã mất hẳn)."
+    }
+  },
+  "envOnly": {
+    "DATABASE_URL": {
+      "label": "PostgreSQL connection string",
+      "detail": "Cả app-server và ai-server. Bảng employees, subject_visits, app_settings, attendance_records."
+    },
+    "REDIS_URL": {
+      "label": "Redis connection string",
+      "detail": "Track state, vote mặt, pub/sub events, cache settings app-server."
+    },
+    "QDRANT_URL": {
+      "label": "Qdrant URL",
+      "detail": "Vector DB embedding mặt (collection face_embeddings)."
+    },
+    "QDRANT_COLLECTION": {
+      "label": "Tên collection Qdrant",
+      "detail": "Mặc định face_embeddings — 512-dim ArcFace."
+    },
+    "CUDA_VISIBLE_DEVICES": {
+      "label": "GPU visible devices",
+      "detail": "Ví dụ 0 hoặc 0,1. PyTorch/ONNX chỉ thấy GPU được liệt kê."
+    },
+    "INFERENCE_MAX_WIDTH": {
+      "label": "Chiều rộng tối đa trước infer",
+      "detail": "0 = giữ full RTSP (tốn RAM, tốt cho mặt xa). >0 resize giữ tỷ lệ — trade-off tốc độ/chất lượng."
+    },
+    "RTSP_FFMPEG_OPTIONS": {
+      "label": "Tùy chọn FFmpeg RTSP",
+      "detail": "Chuỗi key;value|... cho OpenCV VideoCapture: tcp, timeout, bỏ corrupt frame, giảm log HEVC."
+    },
+    "RTSP_POST_CONNECT_FLUSH_FRAMES": {
+      "label": "Flush frame sau connect RTSP",
+      "detail": "Bỏ N frame đầu để decoder bắt keyframe IDR (HEVC hay cần)."
+    },
+    "YOLO_WEIGHTS_DETECT": {
+      "label": "YOLO detect — phát hiện người (pipeline chính)",
+      "detail": "yolo26n.pt — bbox class person cho ByteTrack, face, OSNet. Tự tải Ultralytics hub nếu chưa có trong ai-server/. Luôn chạy trước mỗi frame."
+    },
+    "YOLO_WEIGHTS_POSE": {
+      "label": "YOLO pose — skeleton Re-ID",
+      "detail": "yolo26n-pose.pt — chỉ keypoints, ghép IoU lên bbox detect. Không thay detect. Pose lỗi → OSNet vẫn chạy, không skeleton."
+    },
+    "YOLO_INFERENCE_IMGSZ": {
+      "label": "Kích thước infer YOLO",
+      "detail": "Thường 640. Tăng → chính xác hơn, chậm hơn."
+    },
+    "CAMERA_STATS_INTERVAL_SEC": {
+      "label": "Chu kỳ publish stats camera",
+      "detail": "Khoảng cách giữa event camera_stats lên Redis/SSE dashboard."
+    },
+    "DEBUG_PREVIEW_MAX_WIDTH": {
+      "label": "Preview — max width JPEG",
+      "detail": "Resize frame trước khi encode gửi dashboard debug."
+    },
+    "DEBUG_PREVIEW_FPS": {
+      "label": "Preview — FPS tối đa",
+      "detail": "Rate limit publish debug_frame; không ảnh hưởng pipeline chính."
+    },
+    "DEBUG_PREVIEW_JPEG_QUALITY": {
+      "label": "Preview — chất lượng JPEG",
+      "detail": "1–100. Thấp = băng thông nhỏ, artifact nhiều."
+    },
+    "DEBUG_PREVIEW_MIN_PERSON_CONF": {
+      "label": "Preview — conf bbox tối thiểu",
+      "detail": "Chỉ lọc overlay debug; pipeline tracking vẫn dùng full YOLO output."
+    },
+    "JWT_SECRET": {
+      "label": "JWT signing secret",
+      "detail": "Bắt buộc đổi production. Không bao giờ lưu DB/UI."
+    },
+    "MINIO_ACCESS_KEY": {
+      "label": "MinIO access key",
+      "detail": "Credential S3-compatible."
+    },
+    "MINIO_SECRET_KEY": {
+      "label": "MinIO secret key",
+      "detail": "Credential S3-compatible."
+    },
+    "PORT": {
+      "label": "Cổng app-server",
+      "detail": "HTTP API mặc định 4000."
+    },
+    "TRUST_PROXY": {
+      "label": "Express trust proxy hops",
+      "detail": "Bật khi đứng sau nginx reverse proxy (rate limit IP đúng)."
     }
   }
 }

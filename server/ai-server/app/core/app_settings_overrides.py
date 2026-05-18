@@ -22,12 +22,12 @@ APP_SETTINGS_AI_KEYS = (
     'face_match_threshold',
     'face_confirm_threshold',
     'face_confirm_min_votes',
+    'stranger_mark_min_votes',
     'camera_topology',
     # ReID & skeleton
     'combined_reid_threshold',
     'skeleton_weight',
     'handoff_skeleton_threshold',
-    'face_quality_threshold',
     'max_reid_persons',
     'skeleton_conf_threshold',
     # ByteTrack

@@ -1,5 +1,5 @@
 {
-  "title": "Báo cáo chấm công",
+  "title": "Báo cáo có mặt",
   "exportTitle": "Xuất báo cáo Excel",
   "fromDate": "Từ ngày",
   "toDate": "Đến ngày",
@@ -8,7 +8,7 @@
     "employeeInfo": "Mã nhân viên, họ tên, phòng ban, chức vụ",
     "times": "Ngày làm việc, giờ vào, giờ ra",
     "duration": "Tổng thời gian làm việc (phút)",
-    "status": "Trạng thái: Có mặt / Đi muộn / Vắng"
+    "status": "Trạng thái: Có mặt / Vắng"
   },
   "exportButton": "Xuất file Excel (.xlsx)"
 }

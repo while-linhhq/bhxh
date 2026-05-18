@@ -158,4 +158,32 @@ router.post('/:id/start', authorize('admin', 'manager'), camerasController.start
  */
 router.post('/:id/stop', authorize('admin', 'manager'), camerasController.stop);
 
+/**
+ * @openapi
+ * /cameras/{id}/debug-preview:
+ *   post:
+ *     tags: [Cameras]
+ *     summary: Enable/disable debug live preview stream
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [enabled]
+ *             properties:
+ *               enabled: { type: boolean }
+ *     responses:
+ *       200:
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+ */
+router.post('/:id/debug-preview', authorize('admin', 'manager'), camerasController.setDebugPreview);
+
 export default router;

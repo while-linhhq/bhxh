@@ -8,7 +8,7 @@
     "employeeInfo": "Employee ID, name, department, position",
     "times": "Work date, check-in, check-out",
     "duration": "Total work time (minutes)",
-    "status": "Status: Present / Late / Absent"
+    "status": "Status: Present / Absent"
   },
   "exportButton": "Export Excel (.xlsx)"
 }

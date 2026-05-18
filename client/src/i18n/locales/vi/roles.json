@@ -1,0 +1,37 @@
+{
+  "title": "Quản lý vai trò",
+  "add": "Thêm vai trò",
+  "totalCount": "Tổng cộng: <strong>{{count}}</strong> vai trò",
+  "empty": "Chưa có vai trò nào",
+  "columns": {
+    "roleId": "Mã vai trò",
+    "name": "Tên vai trò",
+    "description": "Mô tả",
+    "active": "Trạng thái"
+  },
+  "create": {
+    "title": "Vai trò mới",
+    "roleId": "Mã vai trò *",
+    "roleIdPlaceholder": "VD: BAO_VE",
+    "roleIdError": "Chữ hoa, chữ số, dấu gạch dưới (2–32 ký tự)",
+    "name": "Tên vai trò *",
+    "description": "Mô tả"
+  },
+  "edit": {
+    "title": "Sửa vai trò: {{id}}",
+    "isActive": "Đang hoạt động"
+  },
+  "confirm": {
+    "deleteTitle": "Xóa vai trò",
+    "deleteMessage": "Xóa vai trò <strong>{{name}}</strong>? Thành viên đang được gán vai trò này sẽ giữ nguyên cho đến khi được cập nhật.",
+    "deleteLabel": "Xóa"
+  },
+  "toast": {
+    "created": "Đã tạo vai trò",
+    "updated": "Đã cập nhật vai trò",
+    "deleted": "Đã xóa vai trò",
+    "createFailed": "Tạo vai trò thất bại",
+    "updateFailed": "Cập nhật vai trò thất bại",
+    "deleteFailed": "Xóa vai trò thất bại"
+  }
+}

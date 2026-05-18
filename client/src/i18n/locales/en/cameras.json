@@ -10,7 +10,7 @@
   "actions": {
     "start": "Start camera",
     "stop": "Stop camera",
-    "deactivate": "Deactivate"
+    "deactivate": "Delete"
   },
   "toast": {
     "started": "Camera started",
@@ -38,26 +38,38 @@
     "displayName": "Display name *"
   },
   "confirm": {
-    "title": "Deactivate camera",
-    "message": "Deactivate camera <strong>{{name}}</strong> ({{id}})? The AI stream will stop if running.",
-    "label": "Deactivate"
+    "title": "Delete camera",
+    "message": "Delete camera <strong>{{name}}</strong> ({{id}})? This cannot be undone. The AI stream will stop if running.",
+    "label": "Delete"
   },
   "topology": {
     "title": "Camera topology",
-    "description": "Configure which cameras are adjacent and the expected transit time between them. Used for cross-camera identity handoff.",
-    "cameras": "Cameras",
-    "adjacentCameras": "Adjacent cameras",
-    "noEdges": "No adjacent cameras configured",
-    "addEdge": "Add adjacent camera",
-    "removeEdge": "Remove adjacency",
-    "minSec": "Min transit (s)",
-    "maxSec": "Max transit (s)",
-    "save": "Save topology",
+    "description": "Define which cameras are next to each other and valid travel times — used to track people across multiple cameras.",
+    "cameras": "Camera list",
+    "camerasHint": "{{count}} cameras in the system",
+    "adjacentCameras": "Links to other cameras",
+    "adjacentHint": "Each link describes direction of travel and how many seconds until someone may appear on the target camera.",
+    "targetCamera": "Target camera",
+    "routeLabel": "to",
+    "addEdge": "Add link",
+    "removeEdge": "Remove link",
+    "minSec": "Min (seconds)",
+    "maxSec": "Max (seconds)",
+    "save": "Save changes",
     "saved": "Topology saved",
-    "selectCamera": "Select a camera from the list",
-    "noCameras": "No cameras found. Add cameras first.",
-    "needMoreCameras": "At least two cameras are required to configure adjacency.",
+    "unsaved": "Unsaved",
+    "selectCamera": "Select a camera",
+    "selectCameraHint": "Pick a camera on the left to view and edit its links.",
+    "emptyTitle": "No links yet",
+    "emptyDesc": "Add an adjacent camera if people can move from this camera to another within a time window.",
+    "noCameras": "No cameras yet. Add cameras under Camera management first.",
+    "needMoreCameras": "At least two cameras are required to create links.",
     "readonlyHint": "Only admins and managers can edit the topology.",
-    "maxSecError": "Max must be greater than min"
+    "maxSecError": "Max must be greater than min.",
+    "howItWorks": "Example: Gate A → Lobby B with 5–60s means after being seen at Gate A, the same person may appear at Lobby B within 5 to 60 seconds.",
+    "statCameras": "Total cameras",
+    "statLinks": "Total links",
+    "statSelected": "Editing",
+    "statSelectedLinks": "{{count}} links"
   }
 }

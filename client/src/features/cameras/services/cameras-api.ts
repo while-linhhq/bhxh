@@ -21,7 +21,12 @@ export async function listCameras(): Promise<Camera[]> {
   return asArray<Camera>(data.data);
 }
 
-export interface CreateCameraPayload { id: string; name: string; rtspUrl: string; location?: string; zone?: string; }
+export interface CreateCameraPayload {
+  name: string;
+  rtspUrl: string;
+  location?: string;
+  zone?: string;
+}
 export async function createCamera(payload: CreateCameraPayload): Promise<Camera> {
   const { data } = await http.post('/api/cameras', payload);
   return data.data;
@@ -55,4 +60,8 @@ export async function startCamera(id: string): Promise<void> {
 
 export async function stopCamera(id: string): Promise<void> {
   await http.post(`/api/cameras/${id}/stop`);
+}
+
+export async function setDebugPreview(id: string, enabled: boolean): Promise<void> {
+  await http.post(`/api/cameras/${id}/debug-preview`, { enabled });
 }

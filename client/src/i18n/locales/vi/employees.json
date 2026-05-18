@@ -1,32 +1,33 @@
 {
-  "title": "Quản lý nhân viên",
-  "add": "Thêm nhân viên",
-  "totalCount": "Tổng số: <strong>{{count}}</strong> nhân viên",
-  "empty": "Chưa có nhân viên nào",
+  "title": "Quản lý thành viên",
+  "add": "Thêm thành viên",
+  "totalCount": "Tổng số: <strong>{{count}}</strong> thành viên",
+  "empty": "Chưa có thành viên nào",
   "columns": {
-    "employeeId": "Mã NV",
+    "employeeId": "Mã thành viên",
     "fullName": "Họ và tên",
     "department": "Phòng ban",
     "position": "Chức vụ",
     "enrollmentStatus": "Trạng thái đăng ký",
-    "active": "Hoạt động"
+    "active": "Hoạt động",
+    "role": "Vai trò"
   },
   "actions": {
     "enrollFace": "Đăng ký khuôn mặt",
     "verifyEnroll": "Kiểm tra đăng ký",
     "removeFaceData": "Xóa dữ liệu khuôn mặt",
-    "deactivate": "Vô hiệu hóa nhân viên"
+    "deactivate": "Xóa thành viên"
+  },
+  "toast": {
+    "deleted": "Đã xóa thành viên"
   },
   "create": {
-    "title": "Thêm nhân viên mới",
-    "employeeId": "Mã nhân viên *",
-    "employeeIdPlaceholder": "VD: NV001",
-    "employeeIdError": "Mã phải là chữ hoa và số (3-16 ký tự)",
+    "title": "Thêm thành viên mới",
     "fullName": "Họ và tên *"
   },
   "edit": {
-    "title": "Sửa nhân viên: {{id}}",
-    "isActive": "Đang làm việc"
+    "title": "Sửa thành viên: {{id}}",
+    "isActive": "Đang hoạt động"
   },
   "enroll": {
     "title": "Đăng ký khuôn mặt",
@@ -37,9 +38,9 @@
     "failed": "❌ Đăng ký thất bại. Kiểm tra chất lượng ảnh và thử lại."
   },
   "confirm": {
-    "deactivateTitle": "Vô hiệu hóa nhân viên",
-    "deactivateMessage": "Vô hiệu hóa <strong>{{name}}</strong> ({{id}})? Dữ liệu khuôn mặt trên AI cũng sẽ bị gỡ.",
-    "deactivateLabel": "Vô hiệu hóa",
+    "deactivateTitle": "Xóa thành viên",
+    "deactivateMessage": "Xóa hoàn toàn <strong>{{name}}</strong> ({{id}})? Chấm công, hành trình và dữ liệu khuôn mặt liên quan sẽ bị xóa. Không thể hoàn tác.",
+    "deactivateLabel": "Xóa",
     "removeEnrollTitle": "Xóa đăng ký khuôn mặt",
     "removeEnrollMessage": "Gỡ embedding Qdrant của <strong>{{name}}</strong>? Trạng thái sẽ về \"Chưa đăng ký\".",
     "removeEnrollLabel": "Xóa đăng ký"

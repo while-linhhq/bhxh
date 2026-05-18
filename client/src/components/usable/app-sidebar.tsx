@@ -32,7 +32,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: PATHS.dashboard, labelKey: 'dashboard', icon: <LayoutDashboard size={18} /> },
-  { to: PATHS.employees, labelKey: 'employees', icon: <Users size={18} /> },
+  { to: PATHS.members, labelKey: 'members', icon: <Users size={18} /> },
   { to: PATHS.enrollmentVerify, labelKey: 'enrollmentVerify', icon: <FlaskConical size={18} />, roles: ['admin', 'manager'] },
   { to: PATHS.attendance, labelKey: 'attendance', icon: <ClockArrowUp size={18} /> },
   { to: PATHS.cameras, labelKey: 'cameras', icon: <Camera size={18} />, roles: ['admin', 'manager'], end: true },

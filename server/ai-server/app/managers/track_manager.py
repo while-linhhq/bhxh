@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+import uuid
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Optional
@@ -369,7 +370,13 @@ class TrackManager:
 
         candidates = [v for v in votes if v['score'] >= threshold and v['identity_id']]
         if not candidates:
-            if len(votes) >= 10:
+            stranger_need = app_db.runtime_int(
+                'stranger_mark_min_votes',
+                settings.stranger_mark_min_votes,
+                max(1, min_votes),
+                100,
+            )
+            if len(votes) >= stranger_need:
                 self._mark_stranger(global_id)
             return
 
@@ -408,7 +415,7 @@ class TrackManager:
         if self._r.hget(f'track:{global_id}', 'identity_type') == 'stranger':
             return  # idempotent
 
-        stranger_id = f'STR_{global_id[-8:]}'
+        stranger_id = str(uuid.uuid4())
         self._r.hset(f'track:{global_id}', mapping={
             'identity_type': 'stranger',
             'identity_id': stranger_id,

@@ -4,6 +4,7 @@ import FormData from 'form-data';
 
 import { env } from '../config/env.js';
 import { getSettingsSnapshot } from './settings-cache.js';
+import { AppError } from '../utils/app-error.js';
 
 const aiHttp: AxiosInstance = axios.create({
   baseURL: env.aiServiceUrl,
@@ -82,4 +83,22 @@ export interface CameraPipelineStatus {
 export async function getCamerasStatus(): Promise<{ cameras: CameraPipelineStatus[] }> {
   const { data } = await aiHttp.get<{ cameras: CameraPipelineStatus[] }>('/internal/cameras/status');
   return data;
+}
+
+export async function setDebugPreview(cameraId: string, enabled: boolean): Promise<void> {
+  try {
+    await aiHttp.post(`/internal/cameras/${cameraId}/debug-preview`, { enabled });
+  } catch (err) {
+    if (axios.isAxiosError(err) && err.response?.status === 404) {
+      if (!enabled) {
+        return;
+      }
+      throw new AppError(
+        'AI server does not expose debug preview API — restart ai-server after updating code',
+        502,
+        'AI_DEBUG_PREVIEW_UNAVAILABLE',
+      );
+    }
+    throw err;
+  }
 }

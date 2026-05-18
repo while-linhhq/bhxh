@@ -47,8 +47,16 @@ router.get('/cameras/live', traceController.liveView);
  * /trace/strangers:
  *   get:
  *     tags: [Trace]
- *     summary: List stranger detections
+ *     summary: List stranger + pending (unknown) visits
  *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: query
+ *         name: date
+ *         schema: { type: string, format: date }
+ *       - in: query
+ *         name: include_unknown
+ *         description: If true (default), include identity_type unknown (chưa đủ vote face).
+ *         schema: { type: boolean, default: true }
  *     responses:
  *       200:
  *         content:

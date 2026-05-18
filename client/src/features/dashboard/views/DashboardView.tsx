@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { useTranslation } from 'react-i18next';
-import { Users, ClockArrowUp, Camera as CameraIcon, UserX, CheckCircle, AlertTriangle } from 'lucide-react';
+import { Users, ClockArrowUp, Camera as CameraIcon, UserX, CheckCircle, AlertTriangle, Play } from 'lucide-react';
 import { StatCard } from '@/components/ui/stat-card';
 import { Badge } from '@/components/ui/badge';
 import { DataTable, type Column } from '@/components/ui/data-table';
@@ -14,8 +14,11 @@ import type { Camera } from '@/features/cameras/types/camera.types';
 import { listEmployees } from '@/features/employees/services/employees-api';
 import type { Employee } from '@/features/employees/types/employee.types';
 import { asArray } from '@/utils/as-array';
+import { useAuthStore } from '@/features/auth/store/auth-store';
+import { canControlCameraStream } from '@/utils/roles';
 import { useDashboardStore } from '../store/dashboard-store';
 import { DashboardCharts } from '../components/DashboardCharts';
+import { CameraDebugPreviewModal } from '../components/camera-debug-preview-modal';
 
 function formatFps(value: number | undefined, show: boolean, dash: string): string {
   if (!show) return dash;
@@ -33,6 +36,9 @@ export function DashboardView() {
   const { t } = useTranslation(['dashboard', 'common']);
   const dateFnsLocale = useDateFnsLocale();
   const dash = t('common:dash');
+  const role = useAuthStore((s) => s.user?.role);
+  const controlStream = canControlCameraStream(role);
+  const [previewCamera, setPreviewCamera] = useState<Camera | null>(null);
   const { recentCheckins, strangerAlerts, cameraStats } = useDashboardStore();
   const today = format(new Date(), 'yyyy-MM-dd');
 
@@ -52,7 +58,7 @@ export function DashboardView() {
     () => asArray<AttendanceRecord>(todayRec?.data),
     [todayRec],
   );
-  const presentCount = todayRows.filter((r) => r.status === 'present').length;
+  const presentCount = todayRows.filter((r) => r.status !== 'absent').length;
   const activeCameras = cameraList.filter((c) => c.isActive).length;
   const enrolledEmployees = employeeList.filter((e) => e.enrollmentStatus === 'enrolled').length;
 
@@ -106,8 +112,28 @@ export function DashboardView() {
           </span>
         ),
       },
+      ...(controlStream
+        ? [
+            {
+              key: 'preview',
+              header: t('common:table.actions'),
+              width: '72px',
+              render: (r: CameraRow) => (
+                <button
+                  type="button"
+                  className="btn-icon text-primary-700"
+                  title={t('dashboard:debugPreview.play')}
+                  aria-label={t('dashboard:debugPreview.play')}
+                  onClick={() => setPreviewCamera(r)}
+                >
+                  <Play size={16} aria-hidden />
+                </button>
+              ),
+            } satisfies Column<CameraRow>,
+          ]
+        : []),
     ],
-    [t, dash],
+    [t, dash, controlStream],
   );
 
   return (
@@ -220,6 +246,12 @@ export function DashboardView() {
             </div>
           </div>
         </div>
+
+        <CameraDebugPreviewModal
+          camera={previewCamera}
+          open={previewCamera !== null}
+          onClose={() => setPreviewCamera(null)}
+        />
       </div>
     </div>
   );

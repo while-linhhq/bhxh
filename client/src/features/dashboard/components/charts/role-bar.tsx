@@ -4,24 +4,30 @@ import {
   ResponsiveContainer, LabelList,
 } from 'recharts';
 import { useTranslation } from 'react-i18next';
-import type { DeptBucket } from '../../types/analytics.types';
+import type { RoleBucket } from '../../types/analytics.types';
 
-interface Props { data: DeptBucket[] }
+interface RoleBarProps {
+  data: RoleBucket[];
+}
 
-export const DepartmentBar: FC<Props> = ({ data }) => {
+export const RoleBar: FC<RoleBarProps> = ({ data }) => {
   const { t } = useTranslation('dashboard');
+  const unassigned = t('charts.unassignedRole');
 
   const sorted = [...data]
     .sort((a, b) => b.total - a.total)
-    .slice(0, 8)
-    .map((d) => ({
-      dept: d.dept.length > 14 ? d.dept.slice(0, 14) + '…' : d.dept,
-      fullDept: d.dept,
-      present: d.present,
-      absent: Math.max(0, d.total - d.present),
-      total: d.total,
-      rate: d.total > 0 ? Math.round((d.present / d.total) * 100) : 0,
-    }));
+    .slice(0, 10)
+    .map((d) => {
+      const label = d.role.trim() ? d.role : unassigned;
+      return {
+        role: label.length > 16 ? `${label.slice(0, 16)}…` : label,
+        fullRole: label,
+        present: d.present,
+        absent: Math.max(0, d.total - d.present),
+        total: d.total,
+        rate: d.total > 0 ? Math.round((d.present / d.total) * 100) : 0,
+      };
+    });
 
   if (sorted.length === 0) return null;
 
@@ -37,8 +43,8 @@ export const DepartmentBar: FC<Props> = ({ data }) => {
         <XAxis type="number" tick={{ fontSize: 10, fill: '#94a3b8' }} tickLine={false} axisLine={false} />
         <YAxis
           type="category"
-          dataKey="dept"
-          width={100}
+          dataKey="role"
+          width={110}
           tick={{ fontSize: 11, fill: '#475569' }}
           tickLine={false}
           axisLine={false}
@@ -46,7 +52,7 @@ export const DepartmentBar: FC<Props> = ({ data }) => {
         <Tooltip
           formatter={(v, name) => [v ?? 0, name === 'present' ? t('charts.present') : t('charts.absent')]}
           labelFormatter={(label, payload) => {
-            const full = (payload?.[0]?.payload as { fullDept?: string })?.fullDept ?? label;
+            const full = (payload?.[0]?.payload as { fullRole?: string })?.fullRole ?? label;
             return `${full} — ${(payload?.[0]?.payload as { rate?: number })?.rate ?? 0}%`;
           }}
           contentStyle={{ fontSize: 12, borderRadius: 8 }}

@@ -1,7 +1,9 @@
 export const PATHS = {
   login: '/login',
   dashboard: '/dashboard',
-  employees: '/employees',
+  members: '/members',
+  /** @deprecated use PATHS.members */
+  employees: '/members',
   attendance: '/attendance',
   cameras: '/cameras',
   cameraTopology: '/cameras/topology',
@@ -11,4 +13,6 @@ export const PATHS = {
   reports: '/reports',
   settings: '/settings',
   enrollmentVerify: '/enrollment-verify',
+  /** @deprecated use PATHS.members?tab=roles */
+  roles: '/members',
 } as const;

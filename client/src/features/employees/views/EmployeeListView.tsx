@@ -5,6 +5,7 @@ import { Plus, Upload, Pencil, Trash2, FlaskConical, UserX } from 'lucide-react'
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { toast } from 'sonner';
 import { Trans, useTranslation } from 'react-i18next';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import { Badge } from '@/components/ui/badge';
@@ -14,14 +15,15 @@ import { PATHS } from '@/router/paths';
 import { useAuthStore } from '@/features/auth/store/auth-store';
 import { canDeleteEmployee, canManageEmployees } from '@/utils/roles';
 import { fetchPublicSettings } from '@/features/settings';
+import { listRoles } from '@/features/roles';
 import type { Employee } from '../types/employee.types';
 import * as api from '../services/employees-api';
 
 const createSchema = z.object({
-  id: z.string().regex(/^[A-Z0-9]{3,16}$/),
   fullName: z.string().min(2).max(128),
   department: z.string().optional(),
   position: z.string().optional(),
+  roleId: z.string().optional(),
 });
 type CreateForm = z.infer<typeof createSchema>;
 
@@ -30,6 +32,7 @@ const updateSchema = z.object({
   department: z.string().optional(),
   position: z.string().optional(),
   isActive: z.boolean(),
+  roleId: z.string().optional(),
 });
 type UpdateForm = z.infer<typeof updateSchema>;
 
@@ -39,7 +42,12 @@ const ENROLLMENT_STATUS_KEYS = {
   failed: 'common:status.failed',
 } as const;
 
-export function EmployeeListView() {
+export interface EmployeeListViewProps {
+  /** Hide page title — used inside MembersView tabs */
+  embedded?: boolean;
+}
+
+export function EmployeeListView({ embedded = false }: EmployeeListViewProps) {
   const { t } = useTranslation(['employees', 'common']);
   const dash = t('common:dash');
   const qc = useQueryClient();
@@ -56,6 +64,12 @@ export function EmployeeListView() {
   const { data: employees = [], isLoading } = useQuery({
     queryKey: ['employees'],
     queryFn: api.listEmployees,
+  });
+
+  const { data: roles = [] } = useQuery({
+    queryKey: ['roles'],
+    queryFn: listRoles,
+    staleTime: 60_000,
   });
 
   const createMutation = useMutation({
@@ -76,9 +90,11 @@ export function EmployeeListView() {
   const deleteMutation = useMutation({
     mutationFn: api.deleteEmployee,
     onSuccess: () => {
+      toast.success(t('employees:toast.deleted'));
       qc.invalidateQueries({ queryKey: ['employees'] });
       setDeleteTarget(null);
     },
+    onError: (err: Error) => toast.error(t('common:error.generic', { message: err.message })),
   });
   const removeEnrollMutation = useMutation({
     mutationFn: api.removeEnrollment,
@@ -98,6 +114,7 @@ export function EmployeeListView() {
       department: emp.department ?? '',
       position: emp.position ?? '',
       isActive: emp.isActive,
+      roleId: emp.roleId ?? '',
     });
   };
 
@@ -107,6 +124,11 @@ export function EmployeeListView() {
       { key: 'fullName', header: t('employees:columns.fullName'), render: (r) => <span className="font-medium">{r.fullName}</span> },
       { key: 'department', header: t('employees:columns.department'), render: (r) => r.department ?? dash },
       { key: 'position', header: t('employees:columns.position'), render: (r) => r.position ?? dash },
+      {
+        key: 'role',
+        header: t('employees:columns.role'),
+        render: (r) => r.role?.name ?? dash,
+      },
       {
         key: 'enrollmentStatus',
         header: t('employees:columns.enrollmentStatus'),
@@ -178,14 +200,36 @@ export function EmployeeListView() {
 
   return (
     <div>
-      <div className="page-header flex items-center justify-between">
-        <h1 className="page-title">{t('employees:title')}</h1>
-        {manage && (
-          <button className="btn-primary btn-sm" onClick={() => { createForm.reset(); setShowCreate(true); }}>
-            <Plus size={15} /> {t('employees:add')}
-          </button>
-        )}
-      </div>
+      {embedded ? (
+        manage && (
+          <div className="px-6 pb-3 flex justify-end">
+            <button
+              className="btn-primary btn-sm"
+              onClick={() => {
+                createForm.reset();
+                setShowCreate(true);
+              }}
+            >
+              <Plus size={15} /> {t('employees:add')}
+            </button>
+          </div>
+        )
+      ) : (
+        <div className="page-header flex items-center justify-between">
+          <h1 className="page-title">{t('employees:title')}</h1>
+          {manage && (
+            <button
+              className="btn-primary btn-sm"
+              onClick={() => {
+                createForm.reset();
+                setShowCreate(true);
+              }}
+            >
+              <Plus size={15} /> {t('employees:add')}
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="px-6">
         <div className="card">
@@ -209,13 +253,6 @@ export function EmployeeListView() {
       <Modal isOpen={showCreate} onClose={() => setShowCreate(false)} title={t('employees:create.title')}>
         <form onSubmit={createForm.handleSubmit((d) => createMutation.mutate(d))} className="space-y-4">
           <div>
-            <label className="form-label">{t('employees:create.employeeId')}</label>
-            <input {...createForm.register('id')} className="form-input" placeholder={t('employees:create.employeeIdPlaceholder')} />
-            {createForm.formState.errors.id && (
-              <p className="text-xs text-danger-600 mt-1">{t('employees:create.employeeIdError')}</p>
-            )}
-          </div>
-          <div>
             <label className="form-label">{t('employees:create.fullName')}</label>
             <input {...createForm.register('fullName')} className="form-input" />
           </div>
@@ -228,6 +265,15 @@ export function EmployeeListView() {
               <label className="form-label">{t('employees:columns.position')}</label>
               <input {...createForm.register('position')} className="form-input" />
             </div>
+          </div>
+          <div>
+            <label className="form-label">{t('employees:columns.role')}</label>
+            <select {...createForm.register('roleId')} className="form-select">
+              <option value="">{t('common:selectPlaceholder')}</option>
+              {roles.filter((r) => r.isActive).map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </select>
           </div>
           <div className="flex gap-3 pt-2">
             <button type="button" className="btn-secondary flex-1" onClick={() => setShowCreate(false)}>
@@ -255,6 +301,7 @@ export function EmployeeListView() {
                 department: d.department || undefined,
                 position: d.position || undefined,
                 isActive: d.isActive,
+                roleId: d.roleId || null,
               },
             });
           })}
@@ -273,6 +320,15 @@ export function EmployeeListView() {
               <label className="form-label">{t('employees:columns.position')}</label>
               <input {...updateForm.register('position')} className="form-input" />
             </div>
+          </div>
+          <div>
+            <label className="form-label">{t('employees:columns.role')}</label>
+            <select {...updateForm.register('roleId')} className="form-select">
+              <option value="">{t('common:selectPlaceholder')}</option>
+              {roles.filter((r) => r.isActive).map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </select>
           </div>
           <label className="flex items-center gap-2 text-sm cursor-pointer">
             <input type="checkbox" {...updateForm.register('isActive')} className="rounded" />

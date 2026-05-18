@@ -44,14 +44,14 @@ function effectiveAsString(key: SettingKey): string {
       return String(s.faceConfirmThreshold);
     case 'face_confirm_min_votes':
       return String(s.faceConfirmMinVotes);
+    case 'stranger_mark_min_votes':
+      return String(s.strangerMarkMinVotes);
     case 'combined_reid_threshold':
       return String(s.combinedReidThreshold);
     case 'skeleton_weight':
       return String(s.skeletonWeight);
     case 'handoff_skeleton_threshold':
       return String(s.handoffSkeletonThreshold);
-    case 'face_quality_threshold':
-      return String(s.faceQualityThreshold);
     case 'max_reid_persons':
       return String(s.maxReidPersons);
     case 'skeleton_conf_threshold':
@@ -80,7 +80,12 @@ export async function listSettingsForAdmin() {
   const map = new Map(rows.map((r) => [r.key, r.value]));
 
   return SETTINGS_FIELD_META.map((meta) => ({
-    ...meta,
+    key: meta.key,
+    category: meta.category,
+    section: meta.section,
+    envVar: meta.envVar,
+    valueType: meta.valueType,
+    applyMode: meta.applyMode,
     dbValue: map.has(meta.key) ? map.get(meta.key)! : null,
     effectiveValue: effectiveAsString(meta.key),
   }));

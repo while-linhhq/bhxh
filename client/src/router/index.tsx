@@ -10,7 +10,8 @@ import { PATHS } from './paths';
 
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'));
-const EmployeesPage = lazy(() => import('@/pages/EmployeesPage'));
+const MembersPage = lazy(() => import('@/pages/MembersPage'));
+const RolesRedirectPage = lazy(() => import('@/pages/RolesPage'));
 const AttendancePage = lazy(() => import('@/pages/AttendancePage'));
 const CamerasPage = lazy(() => import('@/pages/CamerasPage'));
 const TracePage = lazy(() => import('@/pages/TracePage'));
@@ -43,7 +44,11 @@ const AppRouter: FC = () => {
           <Route path="/" element={<Navigate to={PATHS.dashboard} replace />} />
 
           <Route path={PATHS.dashboard} element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-          <Route path={PATHS.employees} element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>} />
+          <Route path={PATHS.members} element={<ProtectedRoute><MembersPage /></ProtectedRoute>} />
+          <Route
+            path="/roles"
+            element={<ProtectedRoute><RolesRedirectPage /></ProtectedRoute>}
+          />
           <Route path={PATHS.attendance} element={<ProtectedRoute><AttendancePage /></ProtectedRoute>} />
           <Route path={PATHS.cameras} element={<ProtectedRoute><CamerasPage /></ProtectedRoute>} />
           <Route path={PATHS.cameraTopology} element={<ProtectedRoute><CameraTopologyPage /></ProtectedRoute>} />

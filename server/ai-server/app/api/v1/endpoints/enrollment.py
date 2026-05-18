@@ -56,8 +56,6 @@ async def enroll_employee(
             continue
 
         best = max(detected, key=lambda f: f.quality)
-        if best.quality < 0.5:
-            continue
 
         try:
             import cv2
@@ -70,7 +68,7 @@ async def enroll_employee(
                 content_type=file.content_type or 'image/jpeg',
             )
 
-            # 2) Crop chất lượng — dùng cho mean embedding hiện tại
+            # 2) Crop từ mặt tốt nhất (heuristic quality) — dùng cho mean embedding hiện tại
             ok, buf = cv2.imencode('.jpg', best.crop, [cv2.IMWRITE_JPEG_QUALITY, 90])
             if ok:
                 data = buf.tobytes()
@@ -94,8 +92,8 @@ async def enroll_employee(
     if len(embeddings) < min_emb:
         raise HTTPException(
             422,
-            f'Chỉ có {len(embeddings)} ảnh đạt chất lượng embedding (cần ≥ {min_emb}). '
-            'Thử ảnh rõ hơn, nhiều góc/ánh sáng.',
+            f'Chỉ có {len(embeddings)} ảnh nhận diện được khuôn mặt để tạo embedding (cần ≥ {min_emb}). '
+            'Thử thêm ảnh hoặc góc/ánh sáng khác.',
         )
 
     # Mean embedding, re-normalize

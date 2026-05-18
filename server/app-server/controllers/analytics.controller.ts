@@ -8,7 +8,7 @@ async function dayAnalytics(dateStr: string) {
   const start = new Date(`${dateStr}T00:00:00.000Z`);
   const end = new Date(`${dateStr}T23:59:59.999Z`);
 
-  const [hourlyRows, presentCount, deptPresentRows, deptTotalRows, avgRow, strangerRow] =
+  const [hourlyRows, presentCount, rolePresentRows, roleTotalRows, avgRow, strangerRow] =
     await Promise.all([
       db.$queryRaw<Array<{ hour: number; count: bigint }>>`
         SELECT EXTRACT(HOUR FROM first_seen_at)::int AS hour,
@@ -16,20 +16,24 @@ async function dayAnalytics(dateStr: string) {
         FROM attendance_records
         WHERE work_date = ${dateStr}::date
           AND first_seen_at IS NOT NULL
+          AND status <> 'absent'
         GROUP BY hour ORDER BY hour
       `,
-      db.attendanceRecord.count({ where: { workDate: start, status: 'present' } }),
-      db.$queryRaw<Array<{ department: string | null; count: bigint }>>`
-        SELECT e.department, COUNT(DISTINCT a.employee_id)::bigint AS count
+      db.attendanceRecord.count({ where: { workDate: start, status: { not: 'absent' } } }),
+      db.$queryRaw<Array<{ role_name: string | null; count: bigint }>>`
+        SELECT COALESCE(r.name, '') AS role_name, COUNT(DISTINCT a.employee_id)::bigint AS count
         FROM attendance_records a
         JOIN employees e ON a.employee_id = e.id
-        WHERE a.work_date = ${dateStr}::date AND a.status = 'present'
-        GROUP BY e.department
+        LEFT JOIN roles r ON e.role_id = r.id
+        WHERE a.work_date = ${dateStr}::date AND a.status <> 'absent'
+        GROUP BY COALESCE(r.name, '')
       `,
-      db.$queryRaw<Array<{ department: string | null; count: bigint }>>`
-        SELECT department, COUNT(*)::bigint AS count
-        FROM employees WHERE is_active = true
-        GROUP BY department
+      db.$queryRaw<Array<{ role_name: string | null; count: bigint }>>`
+        SELECT COALESCE(r.name, '') AS role_name, COUNT(*)::bigint AS count
+        FROM employees e
+        LEFT JOIN roles r ON e.role_id = r.id
+        WHERE e.is_active = true
+        GROUP BY COALESCE(r.name, '')
       `,
       db.$queryRaw<Array<{ avg: string | null }>>`
         SELECT AVG(total_duration_seconds)::text AS avg
@@ -44,16 +48,16 @@ async function dayAnalytics(dateStr: string) {
 
   const totalEmployees = await db.employee.count({ where: { isActive: true } });
 
-  const deptMap = new Map<string, { present: number; total: number }>();
-  for (const r of deptTotalRows) {
-    const dept = r.department ?? 'Other';
-    deptMap.set(dept, { present: 0, total: Number(r.count) });
+  const roleMap = new Map<string, { present: number; total: number }>();
+  for (const r of roleTotalRows) {
+    const role = r.role_name?.trim() ?? '';
+    roleMap.set(role, { present: 0, total: Number(r.count) });
   }
-  for (const r of deptPresentRows) {
-    const dept = r.department ?? 'Other';
-    const entry = deptMap.get(dept) ?? { present: 0, total: 0 };
+  for (const r of rolePresentRows) {
+    const role = r.role_name?.trim() ?? '';
+    const entry = roleMap.get(role) ?? { present: 0, total: 0 };
     entry.present = Number(r.count);
-    deptMap.set(dept, entry);
+    roleMap.set(role, entry);
   }
 
   return {
@@ -68,8 +72,8 @@ async function dayAnalytics(dateStr: string) {
       hour: Number(r.hour),
       count: Number(r.count),
     })),
-    departmentBreakdown: [...deptMap.entries()].map(([dept, v]) => ({
-      dept,
+    roleBreakdown: [...roleMap.entries()].map(([role, v]) => ({
+      role,
       present: v.present,
       total: v.total,
     })),
@@ -88,7 +92,7 @@ async function monthAnalytics(yearMonth: string) {
       SELECT work_date AS date, COUNT(*)::bigint AS present
       FROM attendance_records
       WHERE work_date >= ${start}::date AND work_date < ${end}::date
-        AND status = 'present'
+        AND status <> 'absent'
       GROUP BY work_date ORDER BY work_date
     `,
     db.$queryRaw<Array<{ date: Date; count: bigint }>>`
@@ -124,7 +128,7 @@ async function yearAnalytics(year: number) {
     db.$queryRaw<Array<{ month: number; present: bigint }>>`
       SELECT EXTRACT(MONTH FROM work_date)::int AS month, COUNT(*)::bigint AS present
       FROM attendance_records
-      WHERE work_date >= ${start}::date AND work_date < ${end}::date AND status = 'present'
+      WHERE work_date >= ${start}::date AND work_date < ${end}::date AND status <> 'absent'
       GROUP BY month ORDER BY month
     `,
     db.$queryRaw<Array<{ month: number; count: bigint }>>`

@@ -17,6 +17,7 @@ import traceRoutes from './routes/trace.js';
 import reportsRoutes from './routes/reports.js';
 import settingsRoutes from './routes/settings.js';
 import analyticsRoutes from './routes/analytics.js';
+import rolesRoutes from './routes/roles.js';
 
 import { env } from './config/env.js';
 import { getSettingsSnapshot } from './services/settings-cache.js';
@@ -73,6 +74,7 @@ export function createApp() {
   app.use('/api/reports', reportsRoutes);
   app.use('/api/settings', settingsRoutes);
   app.use('/api/analytics', analyticsRoutes);
+  app.use('/api/roles', rolesRoutes);
 
   // 404
   app.use((_req, res) => {

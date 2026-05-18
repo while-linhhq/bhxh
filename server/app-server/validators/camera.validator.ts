@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 export const createCameraSchema = z.object({
-  id: z.string().regex(/^[a-z0-9_-]{3,32}$/, 'ID must be lowercase alphanumeric, 3-32 chars'),
   name: z.string().min(2).max(64),
   rtspUrl: z.string().url().or(z.string().startsWith('rtsp://')),
   location: z.string().max(128).optional(),

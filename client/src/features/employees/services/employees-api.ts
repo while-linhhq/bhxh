@@ -12,13 +12,18 @@ export async function getEmployee(id: string): Promise<Employee> {
   return data.data;
 }
 
-export interface CreateEmployeePayload { id: string; fullName: string; department?: string; position?: string; }
+export interface CreateEmployeePayload {
+  fullName: string;
+  department?: string;
+  position?: string;
+  roleId?: string | null;
+}
 export async function createEmployee(payload: CreateEmployeePayload): Promise<Employee> {
   const { data } = await http.post('/api/employees', payload);
   return data.data;
 }
 
-export interface UpdateEmployeePayload { fullName?: string; department?: string; position?: string; isActive?: boolean; }
+export interface UpdateEmployeePayload { fullName?: string; department?: string; position?: string; isActive?: boolean; roleId?: string | null; }
 export async function updateEmployee(id: string, payload: UpdateEmployeePayload): Promise<Employee> {
   const { data } = await http.put(`/api/employees/${id}`, payload);
   return data.data;

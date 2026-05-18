@@ -7,9 +7,11 @@ import enCameras from './locales/en/cameras.json';
 import enCommon from './locales/en/common.json';
 import enDashboard from './locales/en/dashboard.json';
 import enEmployees from './locales/en/employees.json';
+import enMembers from './locales/en/members.json';
 import enEnrollment from './locales/en/enrollment.json';
 import enNav from './locales/en/nav.json';
 import enReports from './locales/en/reports.json';
+import enRoles from './locales/en/roles.json';
 import enSettings from './locales/en/settings.json';
 import enStrangers from './locales/en/strangers.json';
 import enTrace from './locales/en/trace.json';
@@ -19,9 +21,11 @@ import viCameras from './locales/vi/cameras.json';
 import viCommon from './locales/vi/common.json';
 import viDashboard from './locales/vi/dashboard.json';
 import viEmployees from './locales/vi/employees.json';
+import viMembers from './locales/vi/members.json';
 import viEnrollment from './locales/vi/enrollment.json';
 import viNav from './locales/vi/nav.json';
 import viReports from './locales/vi/reports.json';
+import viRoles from './locales/vi/roles.json';
 import viSettings from './locales/vi/settings.json';
 import viStrangers from './locales/vi/strangers.json';
 import viTrace from './locales/vi/trace.json';
@@ -37,6 +41,7 @@ export const i18nNamespaces = [
   'auth',
   'dashboard',
   'employees',
+  'members',
   'attendance',
   'cameras',
   'trace',
@@ -44,6 +49,7 @@ export const i18nNamespaces = [
   'reports',
   'settings',
   'enrollment',
+  'roles',
 ] as const;
 
 const resources = {
@@ -53,6 +59,7 @@ const resources = {
     auth: viAuth,
     dashboard: viDashboard,
     employees: viEmployees,
+    members: viMembers,
     attendance: viAttendance,
     cameras: viCameras,
     trace: viTrace,
@@ -60,6 +67,7 @@ const resources = {
     reports: viReports,
     settings: viSettings,
     enrollment: viEnrollment,
+    roles: viRoles,
   },
   en: {
     common: enCommon,
@@ -67,6 +75,7 @@ const resources = {
     auth: enAuth,
     dashboard: enDashboard,
     employees: enEmployees,
+    members: enMembers,
     attendance: enAttendance,
     cameras: enCameras,
     trace: enTrace,
@@ -74,6 +83,7 @@ const resources = {
     reports: enReports,
     settings: enSettings,
     enrollment: enEnrollment,
+    roles: enRoles,
   },
 } as const;
 

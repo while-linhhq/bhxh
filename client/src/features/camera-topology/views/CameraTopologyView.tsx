@@ -1,135 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2, Save, ArrowRight } from 'lucide-react';
+import { Info, Link2, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
+import { Badge } from '@/components/ui/badge';
 import { useAuthStore } from '@/features/auth/store/auth-store';
 import { canManageCameras } from '@/utils/roles';
 import * as camerasApi from '@/features/cameras/services/cameras-api';
 import type { CameraTopology, TransitConfig } from '../types/camera-topology.types';
 import * as api from '../services/camera-topology-api';
-
-interface EdgeRow {
-  neighborId: string;
-  minSec: number;
-  maxSec: number;
-}
-
-function EdgeEditor({
-  sourceCamId,
-  allCameraIds,
-  edges,
-  readonly,
-  onChange,
-}: {
-  sourceCamId: string;
-  allCameraIds: string[];
-  edges: EdgeRow[];
-  readonly: boolean;
-  onChange: (edges: EdgeRow[]) => void;
-}) {
-  const { t } = useTranslation('cameras');
-  const usedIds = new Set([sourceCamId, ...edges.map((e) => e.neighborId)]);
-  const available = allCameraIds.filter((id) => !usedIds.has(id));
-
-  function addEdge() {
-    if (available.length === 0) return;
-    onChange([...edges, { neighborId: available[0], minSec: 5, maxSec: 60 }]);
-  }
-
-  function removeEdge(idx: number) {
-    onChange(edges.filter((_, i) => i !== idx));
-  }
-
-  function updateEdge(idx: number, patch: Partial<EdgeRow>) {
-    onChange(edges.map((e, i) => (i === idx ? { ...e, ...patch } : e)));
-  }
-
-  if (allCameraIds.length < 2) {
-    return (
-      <p className="text-sm text-muted-foreground py-4">
-        {t('topology.needMoreCameras')}
-      </p>
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      {edges.length === 0 && (
-        <p className="text-sm text-muted-foreground py-2">{t('topology.noEdges')}</p>
-      )}
-      {edges.map((edge, idx) => (
-        <div key={idx} className="flex items-center gap-2 flex-wrap">
-          <ArrowRight size={14} className="text-muted-foreground flex-shrink-0" />
-          {readonly ? (
-            <span className="text-sm font-mono bg-muted px-2 py-1 rounded min-w-[120px]">
-              {edge.neighborId}
-            </span>
-          ) : (
-            <select
-              className="text-sm border rounded px-2 py-1 bg-background min-w-[120px]"
-              value={edge.neighborId}
-              onChange={(e) => {
-                const newId = e.target.value;
-                if (!edges.some((r, i) => i !== idx && r.neighborId === newId)) {
-                  updateEdge(idx, { neighborId: newId });
-                }
-              }}
-            >
-              <option value={edge.neighborId}>{edge.neighborId}</option>
-              {available.map((id) => (
-                <option key={id} value={id}>{id}</option>
-              ))}
-            </select>
-          )}
-
-          <label className="text-xs text-muted-foreground">{t('topology.minSec')}</label>
-          <input
-            type="number"
-            min={0}
-            max={3600}
-            disabled={readonly}
-            className="text-sm border rounded px-2 py-1 bg-background w-20"
-            value={edge.minSec}
-            onChange={(e) => updateEdge(idx, { minSec: Math.max(0, Number(e.target.value)) })}
-          />
-          <label className="text-xs text-muted-foreground">{t('topology.maxSec')}</label>
-          <input
-            type="number"
-            min={1}
-            max={3600}
-            disabled={readonly}
-            className={`text-sm border rounded px-2 py-1 bg-background w-20 ${edge.maxSec <= edge.minSec ? 'border-destructive' : ''}`}
-            value={edge.maxSec}
-            onChange={(e) => updateEdge(idx, { maxSec: Math.max(1, Number(e.target.value)) })}
-          />
-          {edge.maxSec <= edge.minSec && (
-            <span className="text-xs text-destructive">{t('topology.maxSecError')}</span>
-          )}
-          {!readonly && (
-            <button
-              type="button"
-              onClick={() => removeEdge(idx)}
-              className="p-1 rounded hover:bg-destructive/10 text-destructive"
-              aria-label={t('topology.removeEdge')}
-            >
-              <Trash2 size={14} />
-            </button>
-          )}
-        </div>
-      ))}
-      {!readonly && available.length > 0 && (
-        <button
-          type="button"
-          onClick={addEdge}
-          className="flex items-center gap-1 text-xs text-primary hover:underline mt-1"
-        >
-          <Plus size={12} /> {t('topology.addEdge')}
-        </button>
-      )}
-    </div>
-  );
-}
+import { TopologyCameraSidebar } from '../components/topology-camera-sidebar';
+import { TopologyEdgeList, type EdgeRow } from '../components/topology-edge-list';
 
 function topologyToEdgeMap(topo: CameraTopology): Record<string, EdgeRow[]> {
   const map: Record<string, EdgeRow[]> = {};
@@ -167,6 +48,10 @@ function edgeMapToTopology(
   return topo;
 }
 
+function countTotalLinks(edgeMap: Record<string, EdgeRow[]>) {
+  return Object.values(edgeMap).reduce((sum, edges) => sum + edges.length, 0);
+}
+
 export function CameraTopologyView() {
   const { t } = useTranslation(['cameras', 'common']);
   const qc = useQueryClient();
@@ -184,6 +69,7 @@ export function CameraTopologyView() {
   });
 
   const cameraIds = cameras.map((c) => c.id);
+  const camerasById = useMemo(() => new Map(cameras.map((c) => [c.id, c])), [cameras]);
 
   const { data: topology } = useQuery({
     queryKey: ['camera-topology'],
@@ -216,115 +102,160 @@ export function CameraTopologyView() {
     setDirty(true);
   }
 
+  const edgeCounts = useMemo(
+    () =>
+      Object.fromEntries(cameraIds.map((id) => [id, edgeMap[id]?.length ?? 0])),
+    [cameraIds, edgeMap],
+  );
+
+  const totalLinks = countTotalLinks(edgeMap);
+
   const hasValidationErrors = Object.values(edgeMap).some((edges) =>
     edges.some((e) => e.maxSec <= e.minSec),
   );
 
   function handleSave() {
     if (hasValidationErrors) return;
-    const topo = edgeMapToTopology(cameraIds, edgeMap);
-    saveMutation.mutate(topo);
-  }
-
-  if (camsLoading) {
-    return (
-      <div className="flex items-center justify-center h-40">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-      </div>
-    );
+    saveMutation.mutate(edgeMapToTopology(cameraIds, edgeMap));
   }
 
   const selectedCamera = cameras.find((c) => c.id === selectedCam);
 
+  if (camsLoading) {
+    return (
+      <div className="flex items-center justify-center h-48">
+        <div
+          className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"
+          role="status"
+          aria-label="Loading"
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <div>
+      <div className="page-header flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold">{t('cameras:topology.title')}</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            {t('cameras:topology.description')}
-          </p>
+          <h1 className="page-title">{t('cameras:topology.title')}</h1>
+          <p className="text-sm text-neutral-500 mt-1 max-w-2xl">{t('cameras:topology.description')}</p>
         </div>
-        {canEdit && (
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={!dirty || saveMutation.isPending || hasValidationErrors}
-            className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Save size={15} />
-            {saveMutation.isPending ? t('common:saving') : t('cameras:topology.save')}
-          </button>
+        {canEdit && cameras.length > 0 && (
+          <div className="flex items-center gap-3 shrink-0">
+            {dirty && (
+              <span className="text-xs font-medium text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full">
+                {t('cameras:topology.unsaved')}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={!dirty || saveMutation.isPending || hasValidationErrors}
+              className="btn-primary btn-sm inline-flex items-center gap-2"
+            >
+              <Save size={15} aria-hidden />
+              {saveMutation.isPending ? t('common:saving') : t('cameras:topology.save')}
+            </button>
+          </div>
         )}
       </div>
 
       {cameras.length === 0 ? (
-        <p className="text-muted-foreground text-sm py-8 text-center">
-          {t('cameras:topology.noCameras')}
-        </p>
+        <div className="px-6">
+          <div className="card py-12 text-center">
+            <p className="text-sm text-neutral-600">{t('cameras:topology.noCameras')}</p>
+          </div>
+        </div>
       ) : (
-        <div className="grid grid-cols-[240px_1fr] gap-4">
-          {/* Camera list */}
-          <div className="border rounded-lg overflow-hidden">
-            <div className="bg-muted/40 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground border-b">
-              {t('cameras:topology.cameras')}
+        <div className="px-6 space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-xl">
+            <div className="card px-4 py-3">
+              <p className="text-xs text-neutral-500">{t('cameras:topology.statCameras')}</p>
+              <p className="text-2xl font-bold text-neutral-900 dark:text-neutral-100">{cameras.length}</p>
             </div>
-            <ul className="divide-y">
-              {cameras.map((cam) => {
-                const edgeCount = edgeMap[cam.id]?.length ?? 0;
-                return (
-                  <li key={cam.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCam(cam.id)}
-                      className={`w-full text-left px-3 py-2.5 text-sm hover:bg-accent transition-colors flex items-center justify-between gap-2 ${selectedCam === cam.id ? 'bg-accent font-medium' : ''}`}
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-mono text-xs">{cam.id}</p>
-                        <p className="truncate text-muted-foreground text-xs">{cam.name}</p>
-                      </div>
-                      {edgeCount > 0 && (
-                        <span className="flex-shrink-0 bg-primary/10 text-primary text-xs px-1.5 py-0.5 rounded-full">
-                          {edgeCount}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="card px-4 py-3">
+              <p className="text-xs text-neutral-500">{t('cameras:topology.statLinks')}</p>
+              <p className="text-2xl font-bold text-primary-700 inline-flex items-center gap-1.5">
+                <Link2 size={18} aria-hidden />
+                {totalLinks}
+              </p>
+            </div>
+            {selectedCamera && (
+              <div className="card px-4 py-3 col-span-2 sm:col-span-1">
+                <p className="text-xs text-neutral-500">{t('cameras:topology.statSelected')}</p>
+                <p className="text-sm font-semibold truncate">{selectedCamera.name}</p>
+                <p className="text-xs text-neutral-500">
+                  {t('cameras:topology.statSelectedLinks', { count: edgeCounts[selectedCamera.id] ?? 0 })}
+                </p>
+              </div>
+            )}
           </div>
 
-          {/* Adjacency editor */}
-          <div className="border rounded-lg p-4">
-            {selectedCam && selectedCamera ? (
-              <>
-                <div className="mb-4">
-                  <p className="font-semibold text-sm font-mono">{selectedCam}</p>
-                  <p className="text-muted-foreground text-xs">{selectedCamera.name}</p>
-                  {selectedCamera.location && (
-                    <p className="text-muted-foreground text-xs">{selectedCamera.location}</p>
-                  )}
-                </div>
-                <h3 className="text-sm font-medium mb-3">{t('cameras:topology.adjacentCameras')}</h3>
-                <EdgeEditor
-                  sourceCamId={selectedCam}
-                  allCameraIds={cameraIds}
-                  edges={edgeMap[selectedCam] ?? []}
-                  readonly={!canEdit}
-                  onChange={(edges) => handleEdgeChange(selectedCam, edges)}
-                />
-                {!canEdit && (
-                  <p className="text-xs text-muted-foreground mt-4 italic">
-                    {t('cameras:topology.readonlyHint')}
+          <div className="rounded-lg border border-primary-200 bg-primary-50/80 px-4 py-3 flex gap-3 dark:border-primary-900 dark:bg-primary-950/40">
+            <Info size={18} className="text-primary-700 shrink-0 mt-0.5" aria-hidden />
+            <p className="text-sm text-primary-900 dark:text-primary-100">{t('cameras:topology.howItWorks')}</p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(260px,320px)_1fr] gap-4 items-start">
+            <TopologyCameraSidebar
+              cameras={cameras}
+              selectedId={selectedCam}
+              edgeCounts={edgeCounts}
+              onSelect={setSelectedCam}
+            />
+
+            <section className="card min-h-[420px] lg:min-h-[520px] flex flex-col">
+              {selectedCam && selectedCamera ? (
+                <>
+                  <header className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">
+                          {selectedCamera.name}
+                        </h2>
+                        <p className="text-xs text-neutral-500 mt-0.5 font-mono">{selectedCam}</p>
+                        {(selectedCamera.location || selectedCamera.zone) && (
+                          <p className="text-sm text-neutral-500 mt-1">
+                            {[selectedCamera.location, selectedCamera.zone].filter(Boolean).join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                      <Badge variant={selectedCamera.isActive ? 'enrolled' : 'absent'}>
+                        {selectedCamera.isActive ? t('common:status.running') : t('common:status.stopped')}
+                      </Badge>
+                    </div>
+                    <h3 className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mt-4">
+                      {t('cameras:topology.adjacentCameras')}
+                    </h3>
+                    <p className="text-xs text-neutral-500 mt-0.5">{t('cameras:topology.adjacentHint')}</p>
+                  </header>
+
+                  <div className="flex-1 px-5 py-4 overflow-y-auto">
+                    <TopologyEdgeList
+                      sourceCamId={selectedCam}
+                      sourceCamera={selectedCamera}
+                      camerasById={camerasById}
+                      allCameraIds={cameraIds}
+                      edges={edgeMap[selectedCam] ?? []}
+                      readonly={!canEdit}
+                      onChange={(edges) => handleEdgeChange(selectedCam, edges)}
+                    />
+                    {!canEdit && (
+                      <p className="text-xs text-neutral-500 mt-6 border-t border-neutral-100 pt-4 dark:border-neutral-800">
+                        {t('cameras:topology.readonlyHint')}
+                      </p>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+                  <p className="text-sm font-medium text-neutral-800 dark:text-neutral-200">
+                    {t('cameras:topology.selectCamera')}
                   </p>
-                )}
-              </>
-            ) : (
-              <p className="text-muted-foreground text-sm py-8 text-center">
-                {t('cameras:topology.selectCamera')}
-              </p>
-            )}
+                  <p className="text-sm text-neutral-500 mt-1">{t('cameras:topology.selectCameraHint')}</p>
+                </div>
+              )}
+            </section>
           </div>
         </div>
       )}

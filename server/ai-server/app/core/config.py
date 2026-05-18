@@ -49,8 +49,20 @@ class Settings(BaseSettings):
     # Inference — INFERENCE_MAX_WIDTH=0 keeps full RTSP resolution for AI (higher RAM use).
     inference_max_width: int = 0
 
+    # YOLO26 dual-model: detect (primary boxes/ByteTrack) + pose (skeleton Re-ID only).
+    yolo_weights_detect: str = 'yolo26n.pt'
+    yolo_weights_pose: str = 'yolo26n-pose.pt'
+    yolo_inference_imgsz: int = 640
+
     # Dashboard camera stats publish interval (seconds) — SSE ~1 event per interval
     camera_stats_interval_sec: float = 5.0
+
+    # Debug live preview (dashboard) — separate from pipeline_fps
+    debug_preview_max_width: int = 640
+    debug_preview_fps: float = 3.0
+    debug_preview_jpeg_quality: int = 70
+    # Drop low-confidence YOLO boxes from debug overlay (does not affect pipeline tracking).
+    debug_preview_min_person_conf: float = 0.35
 
     num_inference_workers: int = 1
     # Single pipeline FPS cap (capture enqueue + face/body on same cadence)
@@ -60,6 +72,8 @@ class Settings(BaseSettings):
     face_match_threshold: float = 0.65
     face_confirm_threshold: float = 0.72
     face_confirm_min_votes: int = 3
+    # After this many face votes with no employee above face_match_threshold → Redis stranger_alert.
+    stranger_mark_min_votes: int = 5
     enrollment_min_images: int = 5
     enrollment_min_embeddings: int = 3
 
@@ -67,7 +81,6 @@ class Settings(BaseSettings):
     combined_reid_threshold: float = 0.50
     skeleton_weight: float = 0.60
     handoff_skeleton_threshold: float = 0.45
-    face_quality_threshold: float = 0.50
     max_reid_persons: int = 3
     skeleton_conf_threshold: float = 0.30
 

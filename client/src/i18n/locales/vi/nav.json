@@ -1,8 +1,8 @@
 {
   "dashboard": "Tổng quan",
-  "employees": "Nhân viên",
+  "members": "Thành viên",
   "enrollmentVerify": "Kiểm tra đăng ký",
-  "attendance": "Chấm công",
+  "attendance": "Đã có mặt",
   "cameras": "Camera",
   "cameraTopology": "Topology camera",
   "traceLive": "Đang hiện diện",

@@ -10,7 +10,7 @@
   "actions": {
     "start": "Bật camera",
     "stop": "Tắt camera",
-    "deactivate": "Vô hiệu hóa"
+    "deactivate": "Xóa"
   },
   "toast": {
     "started": "Đã bắt đầu chạy camera",
@@ -38,26 +38,38 @@
     "displayName": "Tên hiển thị *"
   },
   "confirm": {
-    "title": "Vô hiệu hóa camera",
-    "message": "Xác nhận vô hiệu hóa camera <strong>{{name}}</strong> ({{id}})? Luồng AI sẽ dừng nếu đang chạy.",
-    "label": "Vô hiệu hóa"
+    "title": "Xóa camera",
+    "message": "Xác nhận xóa camera <strong>{{name}}</strong> ({{id}})? Hành động này không thể hoàn tác. Luồng AI sẽ dừng nếu đang chạy.",
+    "label": "Xóa"
   },
   "topology": {
     "title": "Topology camera",
-    "description": "Cấu hình các camera liền kề và thời gian di chuyển dự kiến giữa chúng. Dùng để chuyển danh tính qua các camera.",
-    "cameras": "Camera",
-    "adjacentCameras": "Camera liền kề",
-    "noEdges": "Chưa có camera liền kề nào",
-    "addEdge": "Thêm camera liền kề",
+    "description": "Định nghĩa camera nào nằm cạnh nhau và khoảng thời gian di chuyển hợp lệ — hệ thống dùng để theo dõi người qua nhiều camera.",
+    "cameras": "Danh sách camera",
+    "camerasHint": "{{count}} camera trong hệ thống",
+    "adjacentCameras": "Liên kết đến camera khác",
+    "adjacentHint": "Mỗi liên kết mô tả hướng di chuyển và khoảng thời gian (giây) người có thể xuất hiện ở camera đích.",
+    "targetCamera": "Camera đích",
+    "routeLabel": "đến",
+    "addEdge": "Thêm liên kết",
     "removeEdge": "Xóa liên kết",
-    "minSec": "Thời gian tối thiểu (s)",
-    "maxSec": "Thời gian tối đa (s)",
-    "save": "Lưu topology",
+    "minSec": "Tối thiểu (giây)",
+    "maxSec": "Tối đa (giây)",
+    "save": "Lưu thay đổi",
     "saved": "Đã lưu topology",
-    "selectCamera": "Chọn camera từ danh sách",
-    "noCameras": "Chưa có camera nào. Hãy thêm camera trước.",
-    "needMoreCameras": "Cần ít nhất hai camera để cấu hình liền kề.",
-    "readonlyHint": "Chỉ admin và manager mới có thể chỉnh sửa topology.",
-    "maxSecError": "Thời gian tối đa phải lớn hơn thời gian tối thiểu"
+    "unsaved": "Chưa lưu",
+    "selectCamera": "Chọn một camera",
+    "selectCameraHint": "Bấm vào camera bên trái để xem và chỉnh liên kết.",
+    "emptyTitle": "Chưa có liên kết nào",
+    "emptyDesc": "Thêm camera liền kề nếu người có thể đi từ camera này sang camera khác trong khoảng thời gian xác định.",
+    "noCameras": "Chưa có camera. Thêm camera trong mục Quản lý camera trước.",
+    "needMoreCameras": "Cần ít nhất hai camera để tạo liên kết.",
+    "readonlyHint": "Chỉ admin và quản lý mới chỉnh được topology.",
+    "maxSecError": "Thời gian tối đa phải lớn hơn tối thiểu.",
+    "howItWorks": "Ví dụ: Cổng A → Sảnh B với 5–60 giây nghĩa là sau khi thấy ở Cổng A, cùng người có thể xuất hiện ở Sảnh B trong khoảng 5 đến 60 giây.",
+    "statCameras": "Tổng camera",
+    "statLinks": "Tổng liên kết",
+    "statSelected": "Đang chỉnh",
+    "statSelectedLinks": "{{count}} liên kết"
   }
 }

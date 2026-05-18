@@ -13,3 +13,7 @@ export function canManageCameras(role?: string | null): boolean {
 export function canControlCameraStream(role?: string | null): boolean {
   return role === 'admin' || role === 'manager';
 }
+
+export function canManageRoles(role?: string | null): boolean {
+  return role === 'admin';
+}

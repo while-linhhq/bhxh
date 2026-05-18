@@ -4,6 +4,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from app.pipeline.debug_preview import debug_preview
+
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix='/cameras')
 
@@ -19,6 +21,10 @@ def set_orchestrator(orch: Any) -> None:
 class CameraStartRequest(BaseModel):
     rtsp_url: str
     name: str = ''
+
+
+class DebugPreviewRequest(BaseModel):
+    enabled: bool
 
 
 @router.post('/{camera_id}/start', summary='Start camera stream')
@@ -49,3 +55,9 @@ async def cameras_status() -> dict:
     if _orchestrator is None:
         return {'cameras': []}
     return {'cameras': _orchestrator.get_status()}
+
+
+@router.post('/{camera_id}/debug-preview', summary='Enable/disable dashboard debug frame stream')
+async def set_debug_preview(camera_id: str, body: DebugPreviewRequest) -> dict:
+    debug_preview.set_enabled(camera_id, body.enabled)
+    return {'success': True, 'camera_id': camera_id, 'enabled': body.enabled}

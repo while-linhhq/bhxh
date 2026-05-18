@@ -1,9 +1,17 @@
 """Face detection + embedding via InsightFace (ArcFace R100 + RetinaFace)."""
 import logging
+import warnings
 from dataclasses import dataclass, field
 from typing import Optional
 
 import numpy as np
+
+# insightface → skimage SimilarityTransform.estimate — noisy FutureWarning on every face.
+warnings.filterwarnings(
+    'ignore',
+    category=FutureWarning,
+    message=r'`estimate` is deprecated',
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +52,8 @@ def load_model(providers: list[str] | None = None) -> None:
         logger.error('Failed to load InsightFace: %s', exc)
 
 
-def detect_and_embed(frame: np.ndarray, quality_threshold: float = 0.50) -> list[DetectedFace]:
-    """Detect all faces in a frame and return embeddings with quality scores."""
+def detect_and_embed(frame: np.ndarray) -> list[DetectedFace]:
+    """Detect all faces in a frame and return embeddings (quality is diagnostic / tie-break only)."""
     if _app is None:
         return []
 
@@ -58,8 +66,6 @@ def detect_and_embed(frame: np.ndarray, quality_threshold: float = 0.50) -> list
     results = []
     for face in faces:
         quality = _face_quality(face)
-        if quality < quality_threshold:
-            continue
 
         emb: np.ndarray = face.embedding
         emb = emb / (np.linalg.norm(emb) + 1e-8)
@@ -77,7 +83,7 @@ def detect_and_embed(frame: np.ndarray, quality_threshold: float = 0.50) -> list
 
 
 def _face_quality(face: object) -> float:
-    """Estimate face quality from detection confidence + landmark spread."""
+    """Heuristic score for picking best face among several (not used to drop detections)."""
     det_score = float(getattr(face, 'det_score', 1.0))
     # Landmarks are 5 points; wider spread = better frontal alignment
     kps = getattr(face, 'kps', None)

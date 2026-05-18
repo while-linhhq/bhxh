@@ -7,9 +7,8 @@ import { Clock, TrendingUp, Calendar } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { fetchDayAnalytics, fetchMonthAnalytics, fetchYearAnalytics } from '../services/analytics-api';
 import type { DayAnalytics, MonthAnalytics, YearAnalytics } from '../types/analytics.types';
-import { PresentAbsentPie } from './charts/PresentAbsentPie';
-import { HourlyCheckinBar } from './charts/HourlyCheckinBar';
-import { DepartmentBar } from './charts/DepartmentBar';
+import { CheckinDayTimeline } from './charts/CheckinDayTimeline';
+import { RoleBar } from './charts/role-bar';
 import { DailyTrendChart } from './charts/DailyTrendChart';
 import { YearlyChart } from './charts/YearlyChart';
 
@@ -47,19 +46,32 @@ function EmptyState({ msg }: { msg: string }) {
 
 const DayPanel: FC<{ date: string }> = ({ date }) => {
   const { t } = useTranslation('dashboard');
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const isToday = date === today;
+
   const { data, isLoading } = useQuery({
     queryKey: ['analytics', 'day', date],
     queryFn: () => fetchDayAnalytics(date),
-    staleTime: 60_000,
+    staleTime: 30_000,
+    refetchInterval: isToday ? 60_000 : false,
   });
   const d = data as DayAnalytics | undefined;
 
   if (isLoading) return <div className="flex justify-center py-16"><Spinner /></div>;
   if (!d) return <EmptyState msg={t('charts.noData')} />;
 
+  const currentHour = isToday ? new Date().getHours() : undefined;
+
   return (
     <div className="space-y-4">
-      {/* KPI row */}
+      <ChartCard title={t('charts.timelineTitle')} icon={<Clock size={15} />}>
+        <CheckinDayTimeline
+          data={d.attendanceByHour}
+          currentHour={currentHour}
+          height={220}
+        />
+      </ChartCard>
+
       <div className="flex flex-wrap gap-3">
         <StatBadge
           label={t('charts.attendanceRate')}
@@ -73,22 +85,9 @@ const DayPanel: FC<{ date: string }> = ({ date }) => {
         />
       </div>
 
-      {/* Pie + Hourly */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <ChartCard title={t('charts.presentAbsent')} icon={<TrendingUp size={15} />}>
-          <PresentAbsentPie presentCount={d.presentCount} totalEmployees={d.totalEmployees} />
-        </ChartCard>
-        <ChartCard title={t('charts.checkinByHour')} icon={<Clock size={15} />}>
-          {d.attendanceByHour.length === 0
-            ? <EmptyState msg={t('charts.noData')} />
-            : <HourlyCheckinBar data={d.attendanceByHour} />}
-        </ChartCard>
-      </div>
-
-      {/* Department */}
-      {d.departmentBreakdown.length > 0 && (
-        <ChartCard title={t('charts.departmentAttendance')} icon={<TrendingUp size={15} />}>
-          <DepartmentBar data={d.departmentBreakdown} />
+      {d.roleBreakdown.length > 0 && (
+        <ChartCard title={t('charts.roleAttendance')} icon={<TrendingUp size={15} />}>
+          <RoleBar data={d.roleBreakdown} />
         </ChartCard>
       )}
     </div>

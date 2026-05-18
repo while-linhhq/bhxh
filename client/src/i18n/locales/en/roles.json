@@ -1,0 +1,37 @@
+{
+  "title": "Role management",
+  "add": "Add role",
+  "totalCount": "Total: <strong>{{count}}</strong> roles",
+  "empty": "No roles yet",
+  "columns": {
+    "roleId": "Role ID",
+    "name": "Name",
+    "description": "Description",
+    "active": "Active"
+  },
+  "create": {
+    "title": "New role",
+    "roleId": "Role ID *",
+    "roleIdPlaceholder": "e.g. GUARD",
+    "roleIdError": "Uppercase letters, digits, underscore (2–32 chars)",
+    "name": "Name *",
+    "description": "Description"
+  },
+  "edit": {
+    "title": "Edit role: {{id}}",
+    "isActive": "Active"
+  },
+  "confirm": {
+    "deleteTitle": "Delete role",
+    "deleteMessage": "Delete role <strong>{{name}}</strong>? Members assigned to it will keep their current assignment until changed.",
+    "deleteLabel": "Delete"
+  },
+  "toast": {
+    "created": "Role created",
+    "updated": "Role updated",
+    "deleted": "Role deleted",
+    "createFailed": "Failed to create role",
+    "updateFailed": "Failed to update role",
+    "deleteFailed": "Failed to delete role"
+  }
+}

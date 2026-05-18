@@ -19,10 +19,35 @@ export async function fetchPublicSettings(): Promise<PublicSettingsDto> {
 
 export interface AdminSettingRow {
   key: string;
-  label: string;
-  hint: string;
-  category: 'app' | 'security' | 'integrations' | 'storage' | 'ai' | 'tracking';
+  category:
+    | 'app'
+    | 'security'
+    | 'integrations'
+    | 'storage'
+    | 'pipeline'
+    | 'enrollment'
+    | 'face'
+    | 'stranger'
+    | 'reid'
+    | 'pose'
+    | 'tracking';
+  section: string;
   envVar: string;
+  valueType:
+    | 'string'
+    | 'int'
+    | 'float01'
+    | 'url'
+    | 'duration'
+    | 'cors'
+    | 'endpoint'
+    | 'bucket';
+  applyMode:
+    | 'immediate'
+    | 'ai_cache'
+    | 'ai_restart'
+    | 'camera_restart'
+    | 'app_restart';
   dbValue: string | null;
   effectiveValue: string;
 }

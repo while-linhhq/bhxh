@@ -1,5 +1,6 @@
 import type { CreateCameraInput, UpdateCameraInput } from '../validators/camera.validator.js';
 import { AppError } from '../utils/app-error.js';
+import { newEntityId } from '../utils/new-id.js';
 import { db } from './db.js';
 
 export async function listCameras(isActive?: boolean) {
@@ -16,9 +17,15 @@ export async function getCamera(id: string) {
 }
 
 export async function createCamera(input: CreateCameraInput) {
-  const existing = await db.camera.findUnique({ where: { id: input.id } });
-  if (existing) throw new AppError('Camera ID already exists', 409, 'CONFLICT');
-  return db.camera.create({ data: { id: input.id, name: input.name, rtspUrl: input.rtspUrl, location: input.location, zone: input.zone } });
+  return db.camera.create({
+    data: {
+      id: newEntityId(),
+      name: input.name,
+      rtspUrl: input.rtspUrl,
+      location: input.location,
+      zone: input.zone,
+    },
+  });
 }
 
 export async function updateCamera(id: string, input: UpdateCameraInput) {
@@ -37,5 +44,5 @@ export async function updateCamera(id: string, input: UpdateCameraInput) {
 
 export async function deleteCamera(id: string) {
   await getCamera(id);
-  return db.camera.update({ where: { id }, data: { isActive: false } });
+  return db.camera.delete({ where: { id } });
 }

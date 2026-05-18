@@ -6,8 +6,15 @@
   },
   "columns": {
     "subjectId": "Subject ID",
+    "identityKind": "Status",
+    "globalTrack": "Track (Re-ID)",
     "camera": "Camera",
     "time": "Time",
     "duration": "Duration"
+  },
+  "identityKind": {
+    "stranger": "Stranger",
+    "unknown": "Pending ID",
+    "employee": "Employee"
   }
 }

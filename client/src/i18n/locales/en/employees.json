@@ -1,32 +1,33 @@
 {
-  "title": "Employee management",
-  "add": "Add employee",
-  "totalCount": "Total: <strong>{{count}}</strong> employees",
-  "empty": "No employees yet",
+  "title": "Member management",
+  "add": "Add member",
+  "totalCount": "Total: <strong>{{count}}</strong> members",
+  "empty": "No members yet",
   "columns": {
-    "employeeId": "Employee ID",
+    "employeeId": "Member ID",
     "fullName": "Full name",
     "department": "Department",
     "position": "Position",
     "enrollmentStatus": "Enrollment status",
-    "active": "Active"
+    "active": "Active",
+    "role": "Role"
   },
   "actions": {
     "enrollFace": "Enroll face",
     "verifyEnroll": "Verify enrollment",
     "removeFaceData": "Remove face data",
-    "deactivate": "Deactivate employee"
+    "deactivate": "Delete member"
+  },
+  "toast": {
+    "deleted": "Member deleted"
   },
   "create": {
-    "title": "New employee",
-    "employeeId": "Employee ID *",
-    "employeeIdPlaceholder": "e.g. NV001",
-    "employeeIdError": "ID must be uppercase letters and digits (3–16 chars)",
+    "title": "New member",
     "fullName": "Full name *"
   },
   "edit": {
-    "title": "Edit employee: {{id}}",
-    "isActive": "Currently employed"
+    "title": "Edit member: {{id}}",
+    "isActive": "Active"
   },
   "enroll": {
     "title": "Face enrollment",
@@ -37,9 +38,9 @@
     "failed": "❌ Enrollment failed. Check image quality and try again."
   },
   "confirm": {
-    "deactivateTitle": "Deactivate employee",
-    "deactivateMessage": "Deactivate <strong>{{name}}</strong> ({{id}})? Face data on AI will also be removed.",
-    "deactivateLabel": "Deactivate",
+    "deactivateTitle": "Delete member",
+    "deactivateMessage": "Permanently delete <strong>{{name}}</strong> ({{id}})? Attendance, journey records, and face data will be removed. This cannot be undone.",
+    "deactivateLabel": "Delete",
     "removeEnrollTitle": "Remove face enrollment",
     "removeEnrollMessage": "Remove Qdrant embeddings for <strong>{{name}}</strong>? Status will return to \"Not enrolled\".",
     "removeEnrollLabel": "Remove enrollment"

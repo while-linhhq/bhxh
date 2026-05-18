@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { Lock, User } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { resetSocket } from '@/services/socket';
 import { login } from '../services/auth-api';
 import { useAuthStore } from '../store/auth-store';
 import { PATHS } from '@/router/paths';
@@ -34,6 +35,7 @@ export const LoginView: FC = () => {
   const onSubmit = async (data: FormData) => {
     try {
       const result = await login(data);
+      resetSocket();
       setAuth(result.user, result.accessToken, result.refreshToken);
       navigate(PATHS.dashboard);
     } catch (err) {

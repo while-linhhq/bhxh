@@ -47,7 +47,12 @@ export const liveView = asyncHandler(async (_req: Request, res: Response) => {
 
 export const strangers = asyncHandler(async (req: Request, res: Response) => {
   const date = req.query.date as string | undefined;
-  const where: Record<string, unknown> = { identityType: 'stranger' };
+  const rawInc = req.query.include_unknown;
+  const includeUnknown = rawInc !== '0' && rawInc !== 'false';
+
+  const where: Record<string, unknown> = {
+    identityType: includeUnknown ? { in: ['stranger', 'unknown'] } : 'stranger',
+  };
 
   if (date) {
     const start = new Date(date);

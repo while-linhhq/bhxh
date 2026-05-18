@@ -16,7 +16,6 @@ import type { Camera } from '../types/camera.types';
 import * as api from '../services/cameras-api';
 
 const createSchema = z.object({
-  id: z.string().regex(/^[a-z0-9_-]{3,32}$/),
   name: z.string().min(2).max(64),
   rtspUrl: z.string().min(1),
   location: z.string().optional(),
@@ -209,13 +208,6 @@ export function CameraListView() {
 
       <Modal isOpen={showCreate} onClose={() => setShowCreate(false)} title={t('cameras:create.title')}>
         <form onSubmit={createForm.handleSubmit((d) => createMutation.mutate(d))} className="space-y-4">
-          <div>
-            <label className="form-label">{t('cameras:create.cameraId')}</label>
-            <input {...createForm.register('id')} className="form-input" placeholder={t('cameras:create.cameraIdPlaceholder')} />
-            {createForm.formState.errors.id && (
-              <p className="text-xs text-danger-600 mt-1">{t('cameras:create.cameraIdError')}</p>
-            )}
-          </div>
           <div>
             <label className="form-label">{t('cameras:create.displayName')}</label>
             <input {...createForm.register('name')} className="form-input" placeholder={t('cameras:create.displayNamePlaceholder')} />

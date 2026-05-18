@@ -1,142 +1,322 @@
 {
   "title": "System settings",
-  "subtitle": "Values map to environment variables (.env). Passwords, JWT secrets, and DB/Redis connection strings are not stored here — configure those in server .env files.",
+  "subtitle": "Database-backed parameters (app_settings) are editable here. Passwords, JWT secrets, DB/Redis URLs, and many GPU/RTSP knobs live in server .env files — see the section at the bottom.",
   "buildHint": "Client build: <code>VITE_API_BASE_URL</code> = {{apiUrl}} · <code>VITE_WS_URL</code> = {{wsUrl}}",
   "wsDefault": "(defaults to API host)",
-  "effective": "Effective: <mono>{{value}}</mono>",
-  "notInDb": " · (not saved to DB — using default/.env)",
+  "effectiveInline": "Effective: {{value}}",
+  "notInDb": "not in DB",
   "saveButton": "Save settings",
   "loadError": "Could not load settings. Admin account required.",
   "updateFailed": "Update failed",
-  "saveSuccess": "Saved. CORS, JWT, AI URL and DB AI params apply within seconds (ai-server cache ~15s); inference worker count requires ai-server restart.",
+  "saveSuccess": "Saved. AI DB params apply within ~15s (ai-server cache). Inference workers need ai-server restart; ByteTrack needs camera stop/start.",
+  "navTitle": "Groups",
+  "envOnlyNav": ".env only",
+  "envOnlyTitle": "Environment-only parameters",
+  "envOnlySubtitle": "Not stored in admin UI. Edit server/ai-server/.env or server/app-server/.env and restart the matching service.",
   "categories": {
     "app": "Application",
     "security": "Security & CORS",
-    "integrations": "Integrations",
-    "storage": "MinIO / storage",
-    "ai": "AI — inference & face enrollment",
-    "tracking": "Tracking (ByteTrack)"
+    "integrations": "Service integrations",
+    "storage": "MinIO storage",
+    "pipeline": "AI pipeline — performance",
+    "enrollment": "Face enrollment",
+    "face": "Face recognition (votes)",
+    "stranger": "Strangers",
+    "reid": "Re-ID — same person (body)",
+    "pose": "Pose / skeleton",
+    "tracking": "BBox tracking (ByteTrack)"
+  },
+  "categoryDesc": {
+    "app": "Browser title and UI branding.",
+    "security": "CORS and JWT lifetimes for app-server.",
+    "integrations": "Base URL used by app-server to call ai-server.",
+    "storage": "MinIO endpoint and bucket names (secrets stay in .env).",
+    "pipeline": "Frame throughput and GPU worker count — latency vs load.",
+    "enrollment": "Minimum rules when uploading employee face images.",
+    "face": "Face votes against Qdrant to confirm an employee on a track (global_id).",
+    "stranger": "When gallery match fails after enough votes → mark stranger.",
+    "reid": "Re-link tracks after ByteTrack ID loss: OSNet, skeleton, camera handoff.",
+    "pose": "Filter YOLO pose keypoints before building skeleton vectors.",
+    "tracking": "ByteTrack — keep local track_id when YOLO misses a few frames."
+  },
+  "sections": {
+    "branding": "Branding",
+    "cors": "CORS",
+    "jwt": "JWT",
+    "services": "Services",
+    "connection": "Connection",
+    "buckets": "Buckets",
+    "throughput": "Throughput",
+    "rules": "Rules",
+    "voting": "Votes & thresholds",
+    "appearance": "Appearance (OSNet)",
+    "performance": "GPU limits",
+    "combined": "Body + pose combined",
+    "handoff": "Camera handoff",
+    "keypoints": "Pose keypoints",
+    "bytetrack": "ByteTrack"
+  },
+  "applyMode": {
+    "immediate": "Applies immediately on app-server",
+    "ai_cache": "AI-server reads DB within ~15 seconds",
+    "ai_restart": "Requires ai-server restart",
+    "camera_restart": "Requires camera stop/start on ai-server",
+    "app_restart": "Requires app-server restart (CORS)"
+  },
+  "applyModeShort": {
+    "immediate": "Now",
+    "ai_cache": "~15s AI",
+    "ai_restart": "Restart AI",
+    "camera_restart": "Restart cam",
+    "app_restart": "Restart app"
+  },
+  "envOnlyCategories": {
+    "infra": "Infrastructure & connections",
+    "pipeline": "Pipeline & RTSP",
+    "detection": "YOLO / detection",
+    "debug": "Dashboard debug preview",
+    "secrets": "Secrets (not in DB)"
+  },
+  "notes": {
+    "cameraTopologyTitle": "camera_topology (JSON in app_settings)",
+    "cameraTopologyBody": "Adjacent-camera map for identity handoff without re-voting faces. Example: {\"cam-a\": {\"cam-b\": {\"max_transit_sec\": 90}}}. No UI form yet — insert/update app_settings row with key camera_topology."
   },
   "fields": {
     "app_title": {
       "label": "Application display name",
-      "hint": "Browser title & branding (same as VITE_APP_TITLE)."
+      "hint": "Browser tab title and branding.",
+      "detail": "Same as VITE_APP_TITLE. Client loads via public settings API."
     },
     "cors_origin": {
       "label": "CORS allowed origins",
-      "hint": "Comma-separated origins. Empty = use CORS_ORIGIN env at startup."
+      "hint": "Comma-separated origin list.",
+      "detail": "App-server only accepts browser requests from these origins. Empty falls back to CORS_ORIGIN at startup. Restart app-server after change."
     },
     "jwt_access_expires": {
       "label": "Access token lifetime",
-      "hint": "JWT duration (e.g. 15m, 1h, 7d). Same as JWT_EXPIRES_IN."
+      "hint": "Format: number + s/m/h/d (e.g. 15m).",
+      "detail": "Short-lived JWT on every API call. New logins pick up the updated value."
     },
     "jwt_refresh_expires": {
       "label": "Refresh token lifetime",
-      "hint": "Same as JWT_REFRESH_EXPIRES_IN."
+      "hint": "Same format as access token.",
+      "detail": "Used to obtain a new access token without forcing login."
     },
     "ai_service_url": {
       "label": "AI service URL",
-      "hint": "FastAPI ai-server base URL (AI_SERVICE_URL)."
-    },
-    "enrollment_min_images": {
-      "label": "Face enrollment — minimum upload images",
-      "hint": "Minimum image files per enroll. Must be ≥ minimum quality embeddings."
-    },
-    "enrollment_min_embeddings": {
-      "label": "Face enrollment — minimum quality embeddings",
-      "hint": "After detection/quality filter, need at least N embeddings (default 3)."
-    },
-    "num_inference_workers": {
-      "label": "Inference workers (GPU pool)",
-      "hint": "NUM_INFERENCE_WORKERS. DB change requires ai-server restart."
-    },
-    "pipeline_fps": {
-      "label": "Pipeline FPS (capture + AI)",
-      "hint": "PIPELINE_FPS — frames per second through pipeline. Frame width: INFERENCE_MAX_WIDTH in ai-server .env (0 = full RTSP)."
-    },
-    "reid_timeout_seconds": {
-      "label": "Re-ID — time window (seconds)",
-      "hint": "REID_TIMEOUT_SECONDS."
-    },
-    "reid_similarity_threshold": {
-      "label": "Re-ID — cosine similarity threshold",
-      "hint": "REID_SIMILARITY_THRESHOLD (0–1)."
-    },
-    "face_match_threshold": {
-      "label": "Recognition — employee match vote threshold",
-      "hint": "FACE_MATCH_THRESHOLD (0–1)."
-    },
-    "face_confirm_threshold": {
-      "label": "Recognition — employee confirm threshold",
-      "hint": "FACE_CONFIRM_THRESHOLD (0–1)."
-    },
-    "face_confirm_min_votes": {
-      "label": "Recognition — minimum votes to confirm",
-      "hint": "FACE_CONFIRM_MIN_VOTES."
-    },
-    "combined_reid_threshold": {
-      "label": "ReID — combined score threshold (appearance + skeleton)",
-      "hint": "COMBINED_REID_THRESHOLD (0–1). Applied within ~15 s, no restart needed."
-    },
-    "skeleton_weight": {
-      "label": "ReID — skeleton weight in combined score",
-      "hint": "SKELETON_WEIGHT (0–1). 0 = appearance only, 1 = skeleton only. Applied within ~15 s."
-    },
-    "handoff_skeleton_threshold": {
-      "label": "Handoff — skeleton similarity threshold for camera handoff",
-      "hint": "HANDOFF_SKELETON_THRESHOLD (0–1). Minimum skeleton similarity to accept a handoff token. Applied within ~15 s."
-    },
-    "face_quality_threshold": {
-      "label": "Recognition — face quality threshold",
-      "hint": "FACE_QUALITY_THRESHOLD (0–1). Faces below this quality are skipped. Applied within ~15 s."
-    },
-    "max_reid_persons": {
-      "label": "ReID — maximum persons processed per frame",
-      "hint": "MAX_REID_PERSONS (1–10). Limits ReID processing per frame to save GPU. Applied within ~15 s."
-    },
-    "skeleton_conf_threshold": {
-      "label": "Skeleton — keypoint confidence threshold",
-      "hint": "SKELETON_CONF_THRESHOLD (0–1). Keypoints below this confidence are excluded from the skeleton descriptor. Applied within ~15 s."
-    },
-    "bytetrack_high_thresh": {
-      "label": "ByteTrack — high detection threshold",
-      "hint": "BYTETRACK_HIGH_THRESH (0–1). Detections at or above this confidence enter the primary pool. Camera restart required."
-    },
-    "bytetrack_low_thresh": {
-      "label": "ByteTrack — low detection threshold",
-      "hint": "BYTETRACK_LOW_THRESH (0–1). Detections in [low, high) are used for track recovery. Camera restart required."
-    },
-    "bytetrack_new_track_thresh": {
-      "label": "ByteTrack — new track confidence threshold",
-      "hint": "BYTETRACK_NEW_TRACK_THRESH (0–1). Minimum confidence to initialise a new track. Camera restart required."
-    },
-    "bytetrack_buffer": {
-      "label": "ByteTrack — track buffer (frames)",
-      "hint": "BYTETRACK_BUFFER (1–300). Frames to keep a track alive without a detection before deleting it. Camera restart required."
-    },
-    "bytetrack_match_thresh": {
-      "label": "ByteTrack — IoU match threshold",
-      "hint": "BYTETRACK_MATCH_THRESH (0–1). IoU threshold for matching detections to existing tracks. Camera restart required."
+      "hint": "FastAPI ai-server base URL.",
+      "detail": "App-server proxies camera control, enrollment, debug preview. e.g. http://localhost:8000"
     },
     "minio_endpoint": {
       "label": "MinIO endpoint",
-      "hint": "S3 API host:port (MINIO_ENDPOINT). Secrets stay in .env only."
+      "hint": "S3 API host:port.",
+      "detail": "Host/port only; access key and secret stay in .env."
     },
     "minio_bucket_snapshots": {
       "label": "Snapshots bucket",
-      "hint": "MINIO_BUCKET_SNAPSHOTS"
+      "hint": "Recognition snapshots with TTL lifecycle.",
+      "detail": "Paths like employees/{id}/... or strangers/{id}/..."
     },
     "minio_bucket_enrollment": {
       "label": "Face enrollment bucket",
-      "hint": "MINIO_BUCKET_ENROLLMENT"
+      "hint": "Original + crop on employee enroll.",
+      "detail": "Kept until off-board; used to recompute embeddings when models change."
     },
     "minio_bucket_face_training": {
       "label": "Face training bucket",
-      "hint": "MINIO_BUCKET_FACE_TRAINING"
+      "hint": "Audit / retrain dataset.",
+      "detail": "Immutable record per enroll upload and recognition snapshot."
     },
     "minio_bucket_models": {
       "label": "Model registry bucket",
-      "hint": "MINIO_BUCKET_MODELS"
+      "hint": "Model artifacts (if used).",
+      "detail": "Weight registry — depends on deployment workflow."
+    },
+    "pipeline_fps": {
+      "label": "Pipeline FPS",
+      "hint": "Frames per second through capture + YOLO + face + Re-ID.",
+      "detail": "Higher = more face votes and track updates, more GPU/RAM. Frame width from INFERENCE_MAX_WIDTH in ai-server .env (0 = full RTSP)."
+    },
+    "num_inference_workers": {
+      "label": "Inference worker count",
+      "hint": "Infer thread pool; GPU still runs one job at a time.",
+      "detail": ">1 rarely speeds up but uses more RAM. DB change needs ai-server restart."
+    },
+    "enrollment_min_images": {
+      "label": "Minimum upload images",
+      "hint": "Minimum files per enroll request.",
+      "detail": "Must be ≥ enrollment_min_embeddings. API returns 400 if too few."
+    },
+    "enrollment_min_embeddings": {
+      "label": "Minimum faces detected",
+      "hint": "After InsightFace detect, need at least N embeddings.",
+      "detail": "Images without a face are skipped. Mean embedding is upserted to Qdrant."
+    },
+    "face_match_threshold": {
+      "label": "Vote threshold — employee candidate",
+      "hint": "Qdrant cosine ≥ threshold counts as a valid vote.",
+      "detail": "Each frame with a face on a track adds one vote. Scores below threshold do not count toward employee candidates."
+    },
+    "face_confirm_threshold": {
+      "label": "Employee confirm threshold",
+      "hint": "Average score of winning employee votes.",
+      "detail": "Together with face_confirm_min_votes: winning employee needs enough votes AND avg score ≥ this to publish check-in."
+    },
+    "face_confirm_min_votes": {
+      "label": "Minimum votes to confirm employee",
+      "hint": "Face match observations before locking identity.",
+      "detail": "e.g. 3 votes @ 15 FPS ≈ 0.2s if every frame has a face (depends on angle/liveness). Locked once — no further votes."
+    },
+    "stranger_mark_min_votes": {
+      "label": "Votes to mark stranger",
+      "hint": "When enough votes and no employee ≥ face_match_threshold.",
+      "detail": "Must be ≥ face_confirm_min_votes. Updates subject_visits to stranger and emits stranger_alert via WebSocket."
+    },
+    "reid_timeout_seconds": {
+      "label": "Re-ID window (seconds)",
+      "hint": "How long lost tracks stay matchable.",
+      "detail": "After ByteTrack drops a local id, global track goes to Redis lost_tracks. New detections within this window can re-link via OSNet/skeleton."
+    },
+    "reid_similarity_threshold": {
+      "label": "Re-ID appearance threshold",
+      "hint": "OSNet cosine when using body embedding only.",
+      "detail": "Used when skeleton is weak or missing. Higher = stricter re-link; lower = stickier tracks, more confusion risk."
+    },
+    "max_reid_persons": {
+      "label": "Max Re-ID persons per frame",
+      "hint": "Only top-N boxes by confidence get OSNet + skeleton.",
+      "detail": "In crowds, lower-confidence people may have ByteTrack ids but miss appearance_vec that frame."
+    },
+    "combined_reid_threshold": {
+      "label": "Combined Re-ID threshold",
+      "hint": "Score = (1-w)*appearance + w*skeleton.",
+      "detail": "When both OSNet and skeleton vectors exist. Usually lower than appearance-only because skeleton is less discriminative."
+    },
+    "skeleton_weight": {
+      "label": "Skeleton weight in Re-ID",
+      "hint": "0 = appearance only, 1 = skeleton only.",
+      "detail": "Body proportions are camera-angle stable and help uniforms; less person-specific than OSNet texture."
+    },
+    "handoff_skeleton_threshold": {
+      "label": "Skeleton threshold — camera handoff",
+      "hint": "When multiple handoff tokens exist on target camera.",
+      "detail": "Confirmed employee on camera A writes Redis tokens for neighbors. Camera B consumes token; skeleton picks the right person if several tokens overlap."
+    },
+    "skeleton_conf_threshold": {
+      "label": "Pose keypoint confidence cutoff",
+      "hint": "YOLO keypoints below threshold are dropped.",
+      "detail": "Affects skeleton vector and debug overlay (edges drawn when conf ≥ ~0.3 on FE). Distant/blurry views → fewer valid keypoints."
+    },
+    "bytetrack_high_thresh": {
+      "label": "ByteTrack — high confidence",
+      "hint": "Detections ≥ threshold enter primary pool.",
+      "detail": "High pool used for stable track matching. Restart camera to re-init tracker."
+    },
+    "bytetrack_low_thresh": {
+      "label": "ByteTrack — low confidence",
+      "hint": "Detections in [low, high) used for track recovery.",
+      "detail": "Helps keep tracks when confidence dips temporarily. Too low → noisy boxes."
+    },
+    "bytetrack_new_track_thresh": {
+      "label": "ByteTrack — new track",
+      "hint": "Minimum confidence to spawn a new local_track_id.",
+      "detail": "Higher → fewer spurious tracks; lower → picks up distant people but ID may jump."
+    },
+    "bytetrack_buffer": {
+      "label": "ByteTrack — buffer (frames)",
+      "hint": "Keep track alive without a detection.",
+      "detail": "Frames tolerated without a YOLO box before track deletion. Larger buffer = longer occlusion tolerance."
+    },
+    "bytetrack_match_thresh": {
+      "label": "ByteTrack — IoU match",
+      "hint": "Minimum IoU to associate det ↔ track.",
+      "detail": "Same spirit as IoU-only tracking (e.g. ship project): spatial association between consecutive frames. Re-ID embeddings apply after track is fully lost."
+    }
+  },
+  "envOnly": {
+    "DATABASE_URL": {
+      "label": "PostgreSQL connection string",
+      "detail": "Both app-server and ai-server. employees, subject_visits, app_settings, attendance_records."
+    },
+    "REDIS_URL": {
+      "label": "Redis connection string",
+      "detail": "Track state, face votes, pub/sub events, app-server settings cache."
+    },
+    "QDRANT_URL": {
+      "label": "Qdrant URL",
+      "detail": "Face embedding vector DB (face_embeddings collection)."
+    },
+    "QDRANT_COLLECTION": {
+      "label": "Qdrant collection name",
+      "detail": "Default face_embeddings — 512-dim ArcFace."
+    },
+    "CUDA_VISIBLE_DEVICES": {
+      "label": "GPU visible devices",
+      "detail": "e.g. 0 or 0,1. Limits GPUs visible to PyTorch/ONNX."
+    },
+    "INFERENCE_MAX_WIDTH": {
+      "label": "Max width before inference",
+      "detail": "0 = full RTSP (more RAM, better for distant faces). >0 scales down — speed vs quality trade-off."
+    },
+    "RTSP_FFMPEG_OPTIONS": {
+      "label": "FFmpeg RTSP options",
+      "detail": "key;value|... string for OpenCV VideoCapture: tcp, timeout, discard corrupt, quiet HEVC logs."
+    },
+    "RTSP_POST_CONNECT_FLUSH_FRAMES": {
+      "label": "Post-connect RTSP flush frames",
+      "detail": "Discard first N frames so decoder hits an IDR keyframe (often needed for HEVC)."
+    },
+    "YOLO_WEIGHTS_DETECT": {
+      "label": "YOLO detect — primary person detection",
+      "detail": "yolo26n.pt — person bboxes for ByteTrack, face, OSNet. Auto-downloads from Ultralytics hub if missing under ai-server/. Runs first every frame."
+    },
+    "YOLO_WEIGHTS_POSE": {
+      "label": "YOLO pose — skeleton Re-ID only",
+      "detail": "yolo26n-pose.pt — keypoints only, IoU-matched onto detect boxes. Does not replace detect. If pose fails, OSNet Re-ID still runs without skeleton."
+    },
+    "YOLO_INFERENCE_IMGSZ": {
+      "label": "YOLO inference size",
+      "detail": "Usually 640. Larger → more accurate, slower."
+    },
+    "CAMERA_STATS_INTERVAL_SEC": {
+      "label": "Camera stats publish interval",
+      "detail": "Seconds between camera_stats events to Redis/SSE dashboard."
+    },
+    "DEBUG_PREVIEW_MAX_WIDTH": {
+      "label": "Preview — max JPEG width",
+      "detail": "Resize before encoding debug frames to dashboard."
+    },
+    "DEBUG_PREVIEW_FPS": {
+      "label": "Preview — max FPS",
+      "detail": "Rate limit debug_frame publish; does not affect main pipeline."
+    },
+    "DEBUG_PREVIEW_JPEG_QUALITY": {
+      "label": "Preview — JPEG quality",
+      "detail": "1–100. Lower = less bandwidth, more artifacts."
+    },
+    "DEBUG_PREVIEW_MIN_PERSON_CONF": {
+      "label": "Preview — min person conf",
+      "detail": "Filters debug overlay only; pipeline tracking uses full YOLO output."
+    },
+    "JWT_SECRET": {
+      "label": "JWT signing secret",
+      "detail": "Must change in production. Never store in DB/UI."
+    },
+    "MINIO_ACCESS_KEY": {
+      "label": "MinIO access key",
+      "detail": "S3-compatible credential."
+    },
+    "MINIO_SECRET_KEY": {
+      "label": "MinIO secret key",
+      "detail": "S3-compatible credential."
+    },
+    "PORT": {
+      "label": "App-server port",
+      "detail": "HTTP API default 4000."
+    },
+    "TRUST_PROXY": {
+      "label": "Express trust proxy hops",
+      "detail": "Enable behind nginx reverse proxy (correct client IP for rate limits)."
     }
   }
 }

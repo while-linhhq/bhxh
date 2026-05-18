@@ -1,5 +1,5 @@
 export interface HourlyBucket { hour: number; count: number }
-export interface DeptBucket { dept: string; present: number; total: number }
+export interface RoleBucket { role: string; present: number; total: number }
 export interface DayAnalytics {
   period: 'day';
   date: string;
@@ -8,7 +8,7 @@ export interface DayAnalytics {
   strangerCount: number;
   avgDurationMinutes: number | null;
   attendanceByHour: HourlyBucket[];
-  departmentBreakdown: DeptBucket[];
+  roleBreakdown: RoleBucket[];
 }
 
 export interface AttendanceDayPoint { date: string; present: number; total: number; rate: number }

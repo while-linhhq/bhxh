@@ -27,10 +27,10 @@ export interface SettingsSnapshot {
   faceMatchThreshold: number;
   faceConfirmThreshold: number;
   faceConfirmMinVotes: number;
+  strangerMarkMinVotes: number;
   combinedReidThreshold: number;
   skeletonWeight: number;
   handoffSkeletonThreshold: number;
-  faceQualityThreshold: number;
   maxReidPersons: number;
   skeletonConfThreshold: number;
   bytetrackHighThresh: number;
@@ -62,10 +62,10 @@ function defaultsFromEnv(): Omit<SettingsSnapshot, 'corsOrigins'> & { corsOrigin
     faceMatchThreshold: a.faceMatchThreshold,
     faceConfirmThreshold: a.faceConfirmThreshold,
     faceConfirmMinVotes: a.faceConfirmMinVotes,
+    strangerMarkMinVotes: a.strangerMarkMinVotes,
     combinedReidThreshold: a.combinedReidThreshold,
     skeletonWeight: a.skeletonWeight,
     handoffSkeletonThreshold: a.handoffSkeletonThreshold,
-    faceQualityThreshold: a.faceQualityThreshold,
     maxReidPersons: a.maxReidPersons,
     skeletonConfThreshold: a.skeletonConfThreshold,
     bytetrackHighThresh: a.bytetrackHighThresh,
@@ -110,10 +110,10 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
   | 'faceMatchThreshold'
   | 'faceConfirmThreshold'
   | 'faceConfirmMinVotes'
+  | 'strangerMarkMinVotes'
   | 'combinedReidThreshold'
   | 'skeletonWeight'
   | 'handoffSkeletonThreshold'
-  | 'faceQualityThreshold'
   | 'maxReidPersons'
   | 'skeletonConfThreshold'
   | 'bytetrackHighThresh'
@@ -152,10 +152,15 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
       1,
     ),
     faceConfirmMinVotes: parseIntBounded(map.get('face_confirm_min_votes'), d.faceConfirmMinVotes, 1, 50),
+    strangerMarkMinVotes: parseIntBounded(
+      map.get('stranger_mark_min_votes'),
+      d.strangerMarkMinVotes,
+      1,
+      100,
+    ),
     combinedReidThreshold: parseFloatBounded(map.get('combined_reid_threshold'), d.combinedReidThreshold, 0, 1),
     skeletonWeight: parseFloatBounded(map.get('skeleton_weight'), d.skeletonWeight, 0, 1),
     handoffSkeletonThreshold: parseFloatBounded(map.get('handoff_skeleton_threshold'), d.handoffSkeletonThreshold, 0, 1),
-    faceQualityThreshold: parseFloatBounded(map.get('face_quality_threshold'), d.faceQualityThreshold, 0, 1),
     maxReidPersons: parseIntBounded(map.get('max_reid_persons'), d.maxReidPersons, 1, 10),
     skeletonConfThreshold: parseFloatBounded(map.get('skeleton_conf_threshold'), d.skeletonConfThreshold, 0, 1),
     bytetrackHighThresh: parseFloatBounded(map.get('bytetrack_high_thresh'), d.bytetrackHighThresh, 0, 1),
@@ -172,6 +177,13 @@ export function validateSettingsMapOrThrow(map: Map<string, string>): void {
   if (ai.enrollmentMinEmbeddings > ai.enrollmentMinImages) {
     throw new AppError(
       'Số embedding tối thiểu phải ≤ số ảnh tải lên tối thiểu',
+      422,
+      'VALIDATION_ERROR',
+    );
+  }
+  if (ai.strangerMarkMinVotes < ai.faceConfirmMinVotes) {
+    throw new AppError(
+      'Người lạ — số vote tối thiểu phải ≥ số vote xác nhận nhân viên',
       422,
       'VALIDATION_ERROR',
     );
@@ -222,6 +234,9 @@ export async function refreshSettingsCache(): Promise<void> {
   let ai = buildAiSlice(map, d);
   if (ai.enrollmentMinEmbeddings > ai.enrollmentMinImages) {
     ai = { ...ai, enrollmentMinEmbeddings: ai.enrollmentMinImages };
+  }
+  if (ai.strangerMarkMinVotes < ai.faceConfirmMinVotes) {
+    ai = { ...ai, strangerMarkMinVotes: ai.faceConfirmMinVotes };
   }
 
   snapshot = {

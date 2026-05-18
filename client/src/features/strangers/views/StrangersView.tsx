@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Badge } from '@/components/ui/badge';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import type { SubjectVisit } from '@/features/trace/types/trace.types';
 import { getStrangers, getLongStayAlerts } from '@/features/trace/services/trace-api';
@@ -36,7 +37,26 @@ export function StrangersView() {
 
   const columns: Column<SubjectVisit>[] = useMemo(
     () => [
-      { key: 'identityId', header: t('strangers:columns.subjectId') },
+      {
+        key: 'identityType',
+        header: t('strangers:columns.identityKind'),
+        render: (r) => {
+          const k = r.identityType;
+          const label =
+            k === 'stranger'
+              ? t('strangers:identityKind.stranger')
+              : k === 'unknown'
+                ? t('strangers:identityKind.unknown')
+                : t('strangers:identityKind.employee');
+          return (
+            <Badge variant={k === 'stranger' ? 'stranger' : k === 'unknown' ? 'pending' : 'enrolled'}>
+              {label}
+            </Badge>
+          );
+        },
+      },
+      { key: 'identityId', header: t('strangers:columns.subjectId'), render: (r) => r.identityId ?? dash },
+      { key: 'globalTrackId', header: t('strangers:columns.globalTrack'), render: (r) => r.globalTrackId },
       { key: 'cameraId', header: t('strangers:columns.camera'), render: (r) => r.cameraId ?? dash },
       { key: 'enteredAt', header: t('strangers:columns.time'), render: (r) => format(new Date(r.enteredAt), 'HH:mm:ss') },
       { key: 'duration', header: t('strangers:columns.duration'), render: (r) => formatDuration(r, stillHere) },

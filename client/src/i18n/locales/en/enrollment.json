@@ -6,7 +6,7 @@
   "testImages": "Test images (one or more files)",
   "runTest": "Run verification",
   "employeeInfo": "Employee details",
-  "employeeId": "Employee ID",
+  "employeeId": "Member ID",
   "fullName": "Full name",
   "department": "Department",
   "position": "Position",

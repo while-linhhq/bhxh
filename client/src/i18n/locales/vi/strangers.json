@@ -6,8 +6,15 @@
   },
   "columns": {
     "subjectId": "ID Đối tượng",
+    "identityKind": "Trạng thái",
+    "globalTrack": "Track (Re-ID)",
     "camera": "Camera",
     "time": "Thời điểm",
     "duration": "Thời gian"
+  },
+  "identityKind": {
+    "stranger": "Người lạ",
+    "unknown": "Chờ nhận diện",
+    "employee": "Nhân viên"
   }
 }

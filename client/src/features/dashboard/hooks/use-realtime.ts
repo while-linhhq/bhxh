@@ -7,6 +7,8 @@ export function useRealtime() {
   const { addCheckin, addStrangerAlert } = useDashboardStore();
 
   useEffect(() => {
+    if (!localStorage.getItem('access_token')) return undefined;
+
     const socket = getSocket();
 
     const onConnect = () => {

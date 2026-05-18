@@ -1,18 +1,18 @@
 {
-  "title": "Chấm công",
+  "title": "Đã có mặt",
   "summary": {
-    "total": "Tổng",
-    "present": "Có mặt",
-    "late": "Đi muộn"
+    "total": "Tổng ghi nhận",
+    "presentToday": "Đã có mặt trong hôm nay",
+    "presentOnDate": "Đã có mặt trong ngày"
   },
   "columns": {
-    "employeeId": "Mã NV",
+    "employeeId": "Mã thành viên",
     "fullName": "Họ và tên",
     "department": "Phòng ban",
-    "checkIn": "Giờ vào",
-    "checkOut": "Giờ ra",
+    "checkIn": "Thấy lần đầu",
+    "checkOut": "Thấy lần cuối",
     "duration": "Thời gian",
-    "cameraIn": "Camera vào"
+    "cameraIn": "Camera"
   },
-  "empty": "Không có dữ liệu chấm công cho ngày này"
+  "empty": "Chưa có ai được ghi nhận có mặt trong ngày này"
 }

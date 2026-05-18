@@ -1,18 +1,18 @@
 {
-  "title": "Attendance",
+  "title": "Presence",
   "summary": {
-    "total": "Total",
-    "present": "Present",
-    "late": "Late"
+    "total": "Total records",
+    "presentToday": "Present today",
+    "presentOnDate": "Present on this date"
   },
   "columns": {
-    "employeeId": "Employee ID",
+    "employeeId": "Member ID",
     "fullName": "Full name",
     "department": "Department",
-    "checkIn": "Check-in",
-    "checkOut": "Check-out",
+    "checkIn": "First seen",
+    "checkOut": "Last seen",
     "duration": "Duration",
-    "cameraIn": "Entry camera"
+    "cameraIn": "Camera"
   },
-  "empty": "No attendance data for this date"
+  "empty": "No presence recorded for this date"
 }

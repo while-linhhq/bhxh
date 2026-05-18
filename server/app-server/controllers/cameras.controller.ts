@@ -120,7 +120,13 @@ export const update = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const remove = asyncHandler(async (req: Request, res: Response) => {
-  await camerasService.deleteCamera(param(req.params.id));
+  const id = param(req.params.id);
+  try {
+    await aiClient.stopCamera(id);
+  } catch {
+    /* AI server may be down or camera not running */
+  }
+  await camerasService.deleteCamera(id);
   res.json({ success: true });
 });
 
@@ -129,6 +135,13 @@ export const start = asyncHandler(async (req: Request, res: Response) => {
   await aiClient.startCamera(cam.id, cam.rtspUrl, cam.name);
   await camerasService.updateCamera(cam.id, { isActive: true });
   res.json({ success: true });
+});
+
+export const setDebugPreview = asyncHandler(async (req: Request, res: Response) => {
+  const id = param(req.params.id);
+  const enabled = Boolean((req.body as { enabled?: boolean }).enabled);
+  await aiClient.setDebugPreview(id, enabled);
+  res.json({ success: true, data: { cameraId: id, enabled } });
 });
 
 export const stop = asyncHandler(async (req: Request, res: Response) => {

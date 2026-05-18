@@ -16,7 +16,8 @@ psycopg2-binary>=2.9.9
 # AI/ML (install torch with CUDA index: pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128)
 # torch>=2.3.0
 # torchvision>=0.18.0
-ultralytics>=8.2.0
+# YOLO26 pose/body needs 8.4+ (hub weights yolo26*-pose.pt)
+ultralytics>=8.4.0
 insightface>=0.7.3
 onnxruntime-gpu>=1.18.0
 gdown>=6.0.0

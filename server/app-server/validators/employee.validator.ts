@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
 export const createEmployeeSchema = z.object({
-  id: z.string().regex(/^[A-Z0-9]{3,16}$/, 'ID must be uppercase alphanumeric, 3-16 chars'),
   fullName: z.string().min(2).max(128),
   department: z.string().max(64).optional(),
   position: z.string().max(64).optional(),
+  roleId: z.string().optional().nullable(),
 });
 
 export const updateEmployeeSchema = z.object({
@@ -12,6 +12,7 @@ export const updateEmployeeSchema = z.object({
   department: z.string().max(64).optional(),
   position: z.string().max(64).optional(),
   isActive: z.boolean().optional(),
+  roleId: z.string().optional().nullable(),
 });
 
 export type CreateEmployeeInput = z.infer<typeof createEmployeeSchema>;
