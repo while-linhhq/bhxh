@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ScanFace } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { DataTable, type Column } from '@/components/ui/data-table';
+import { getLongStayAlerts } from '@/features/trace/services/trace-api';
 import type { SubjectVisit } from '@/features/trace/types/trace.types';
-import { getStrangers, getLongStayAlerts } from '@/features/trace/services/trace-api';
+import { resolveStorageUrl } from '@/services/storage-url';
+import { getStrangersList } from '../services/strangers-api';
+import type { Stranger } from '../types/stranger.types';
+import { FaceCompareModal } from '../components/FaceCompareModal';
 
 function formatDuration(v: SubjectVisit, stillHere: string) {
   if (!v.exitedAt) return stillHere;
@@ -19,12 +23,13 @@ export function StrangersView() {
   const { t } = useTranslation(['strangers', 'common']);
   const dash = t('common:dash');
   const stillHere = t('common:status.stillHere');
-  const today = format(new Date(), 'yyyy-MM-dd');
   const [tab, setTab] = useState<'strangers' | 'alerts'>('strangers');
+  const [compareTarget, setCompareTarget] = useState<Stranger | null>(null);
 
-  const { data: strangers = [], isLoading: loadingS } = useQuery({
-    queryKey: ['strangers', today],
-    queryFn: () => getStrangers(today),
+  const { data: strangersResult, isLoading: loadingS } = useQuery({
+    queryKey: ['strangers-list'],
+    queryFn: () => getStrangersList({ limit: 100 }),
+    refetchInterval: 30_000,
     enabled: tab === 'strangers',
   });
 
@@ -35,31 +40,98 @@ export function StrangersView() {
     enabled: tab === 'alerts',
   });
 
-  const columns: Column<SubjectVisit>[] = useMemo(
+  const strangers = strangersResult?.data ?? [];
+
+  const strangerColumns: Column<Stranger>[] = useMemo(
     () => [
       {
-        key: 'identityType',
-        header: t('strangers:columns.identityKind'),
+        key: 'snapshot',
+        header: t('strangers:columns.snapshot'),
         render: (r) => {
-          const k = r.identityType;
-          const label =
-            k === 'stranger'
-              ? t('strangers:identityKind.stranger')
-              : k === 'unknown'
-                ? t('strangers:identityKind.unknown')
-                : t('strangers:identityKind.employee');
-          return (
-            <Badge variant={k === 'stranger' ? 'stranger' : k === 'unknown' ? 'pending' : 'enrolled'}>
-              {label}
-            </Badge>
+          const src = resolveStorageUrl(r.snapshotUrl);
+          return src ? (
+            <img
+              src={src}
+              alt="face"
+              className="w-10 h-10 rounded object-cover border border-neutral-200"
+            />
+          ) : (
+            <span className="text-neutral-400 text-xs">{dash}</span>
           );
         },
       },
-      { key: 'identityId', header: t('strangers:columns.subjectId'), render: (r) => r.identityId ?? dash },
-      { key: 'globalTrackId', header: t('strangers:columns.globalTrack'), render: (r) => r.globalTrackId },
-      { key: 'cameraId', header: t('strangers:columns.camera'), render: (r) => r.cameraId ?? dash },
-      { key: 'enteredAt', header: t('strangers:columns.time'), render: (r) => format(new Date(r.enteredAt), 'HH:mm:ss') },
-      { key: 'duration', header: t('strangers:columns.duration'), render: (r) => formatDuration(r, stillHere) },
+      {
+        key: 'id',
+        header: t('strangers:columns.strangerId'),
+        render: (r) => (
+          <span
+            className="font-mono text-xs text-neutral-700 break-all max-w-[11rem] inline-block"
+            title={r.id}
+            data-testid="stranger-row-id"
+          >
+            {r.id}
+          </span>
+        ),
+      },
+      {
+        key: 'firstSeenAt',
+        header: t('strangers:columns.time'),
+        render: (r) => format(new Date(r.firstSeenAt), 'HH:mm:ss'),
+      },
+      {
+        key: 'firstCamera',
+        header: t('strangers:columns.camera'),
+        render: (r) => r.firstCameraName ?? r.firstCamera ?? dash,
+      },
+      {
+        key: 'isResolved',
+        header: t('strangers:columns.status'),
+        render: (r) => (
+          <Badge variant={r.isResolved ? 'enrolled' : 'stranger'}>
+            {r.isResolved ? t('strangers:status.resolved') : t('strangers:status.unresolved')}
+          </Badge>
+        ),
+      },
+      {
+        key: 'compare',
+        header: '',
+        render: (r) => (
+          <button
+            className="inline-flex items-center gap-1 text-xs text-primary-700 hover:text-primary-900 font-medium transition-colors"
+            onClick={() => setCompareTarget(r)}
+            data-testid="stranger-compare-btn"
+          >
+            <ScanFace size={14} />
+            {t('strangers:columns.compare')}
+          </button>
+        ),
+      },
+    ],
+    [t, dash],
+  );
+
+  const alertColumns: Column<SubjectVisit>[] = useMemo(
+    () => [
+      {
+        key: 'identityId',
+        header: t('strangers:columns.subjectId'),
+        render: (r) => r.identityId ?? dash,
+      },
+      {
+        key: 'cameraId',
+        header: t('strangers:columns.camera'),
+        render: (r) => r.cameraName ?? r.cameraId ?? dash,
+      },
+      {
+        key: 'enteredAt',
+        header: t('strangers:columns.time'),
+        render: (r) => format(new Date(r.enteredAt), 'HH:mm:ss'),
+      },
+      {
+        key: 'duration',
+        header: t('strangers:columns.duration'),
+        render: (r) => formatDuration(r, stillHere),
+      },
     ],
     [t, dash, stillHere],
   );
@@ -88,15 +160,30 @@ export function StrangersView() {
         </div>
 
         <div className="card">
-          <DataTable
-            columns={columns}
-            data={tab === 'strangers' ? strangers : alerts}
-            isLoading={tab === 'strangers' ? loadingS : loadingA}
-            rowKey={(r) => r.id}
-            emptyMessage={t('common:table.empty')}
-          />
+          {tab === 'strangers' ? (
+            <DataTable
+              columns={strangerColumns}
+              data={strangers}
+              isLoading={loadingS}
+              rowKey={(r) => r.id}
+              emptyMessage={t('common:table.empty')}
+            />
+          ) : (
+            <DataTable
+              columns={alertColumns}
+              data={alerts}
+              isLoading={loadingA}
+              rowKey={(r) => r.id}
+              emptyMessage={t('common:table.empty')}
+            />
+          )}
         </div>
       </div>
+
+      <FaceCompareModal
+        stranger={compareTarget}
+        onClose={() => setCompareTarget(null)}
+      />
     </div>
   );
 }

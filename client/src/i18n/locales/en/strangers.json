@@ -1,20 +1,44 @@
 {
   "title": "Strangers & alerts",
   "tabs": {
-    "today": "Strangers today",
+    "today": "Strangers",
     "longStay": "Long stay alerts (>10 min)"
   },
   "columns": {
+    "snapshot": "Photo",
+    "strangerId": "Stranger ID",
     "subjectId": "Subject ID",
     "identityKind": "Status",
     "globalTrack": "Track (Re-ID)",
     "camera": "Camera",
     "time": "Time",
-    "duration": "Duration"
+    "duration": "Duration",
+    "status": "Status",
+    "compare": "Compare"
   },
   "identityKind": {
     "stranger": "Stranger",
     "unknown": "Pending ID",
     "employee": "Employee"
+  },
+  "status": {
+    "resolved": "Resolved",
+    "unresolved": "Unresolved"
+  },
+  "compareModal": {
+    "title": "Stranger compare",
+    "bodyLabel": "Full body (from camera)",
+    "bodyAlt": "Stranger body snapshot",
+    "faceLabel": "Face",
+    "faceAlt": "Stranger face",
+    "bodyFallbackFace": "No body image yet — showing face",
+    "noImage": "No compare image available",
+    "galleryHint": "Body gallery vs first detection (baseline). Scores are cosine similarity to baseline.",
+    "baseline": "Baseline (first)",
+    "scoreFace": "Face vs baseline",
+    "scoreBody": "Body vs baseline",
+    "scoreAvg": "Average vs baseline",
+    "delete": "Delete reference",
+    "loadError": "Failed to load compare gallery"
   }
 }

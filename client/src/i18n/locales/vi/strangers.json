@@ -1,20 +1,44 @@
 {
   "title": "Người lạ & Cảnh báo",
   "tabs": {
-    "today": "Người lạ hôm nay",
+    "today": "Người lạ",
     "longStay": "Cảnh báo ở lâu (>10 phút)"
   },
   "columns": {
+    "snapshot": "Ảnh",
+    "strangerId": "ID người lạ",
     "subjectId": "ID Đối tượng",
     "identityKind": "Trạng thái",
     "globalTrack": "Track (Re-ID)",
     "camera": "Camera",
     "time": "Thời điểm",
-    "duration": "Thời gian"
+    "duration": "Thời gian",
+    "status": "Trạng thái",
+    "compare": "Đối chiếu"
   },
   "identityKind": {
     "stranger": "Người lạ",
     "unknown": "Chờ nhận diện",
     "employee": "Nhân viên"
+  },
+  "status": {
+    "resolved": "Đã xử lý",
+    "unresolved": "Chưa xử lý"
+  },
+  "compareModal": {
+    "title": "Đối chiếu người lạ",
+    "bodyLabel": "Toàn thân (từ camera)",
+    "bodyAlt": "Ảnh body người lạ",
+    "faceLabel": "Khuôn mặt",
+    "faceAlt": "Ảnh khuôn mặt",
+    "bodyFallbackFace": "Chưa có ảnh body — hiển thị khuôn mặt",
+    "noImage": "Chưa có ảnh đối chiếu",
+    "galleryHint": "Gallery ảnh body so với lần nhận đầu (baseline). Điểm là cosine similarity so baseline.",
+    "baseline": "Baseline (lần đầu)",
+    "scoreFace": "Face so baseline",
+    "scoreBody": "Body so baseline",
+    "scoreAvg": "Trung bình so baseline",
+    "delete": "Xóa ảnh đối chiếu",
+    "loadError": "Không tải được gallery đối chiếu"
   }
 }
