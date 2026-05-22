@@ -45,8 +45,30 @@ function drawOverlayOnly(
   ctx.rect(ox - clipPad, oy - clipPad, dw + clipPad * 2, dh + clipPad * 2);
   ctx.clip();
 
+  const iouThresh = frame.iouMatchThreshold ?? 0.8;
+
   for (const person of frame.persons) {
     const [x1, y1, x2, y2] = person.bbox;
+
+    if (person.iouIntersection) {
+      const [ix1, iy1, ix2, iy2] = person.iouIntersection;
+      const matched = person.iouMatched ?? (person.iou != null && person.iou >= iouThresh);
+      ctx.fillStyle = matched ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.35)';
+      ctx.fillRect(sx(ix1), sy(iy1), sx(ix2) - sx(ix1), sy(iy2) - sy(iy1));
+      ctx.strokeStyle = matched ? '#16a34a' : '#dc2626';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sx(ix1), sy(iy1), sx(ix2) - sx(ix1), sy(iy2) - sy(iy1));
+    }
+
+    if (person.trackBbox) {
+      const [tx1, ty1, tx2, ty2] = person.trackBbox;
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(sx(tx1), sy(ty1), sx(tx2) - sx(tx1), sy(ty2) - sy(ty1));
+      ctx.setLineDash([]);
+    }
+
     ctx.strokeStyle = '#2563eb';
     ctx.lineWidth = 2;
     ctx.strokeRect(sx(x1), sy(y1), sx(x2) - sx(x1), sy(y2) - sy(y1));
@@ -78,6 +100,19 @@ function drawOverlayOnly(
       }
     }
 
+    if (person.iou != null) {
+      const pct = `${Math.round(person.iou * 100)}%`;
+      const ok = person.iouMatched ?? person.iou >= iouThresh;
+      const label = `IoU ${pct}${ok ? '' : ` <${Math.round(iouThresh * 100)}%`}`;
+      ctx.font = '10px ui-monospace, monospace';
+      const tw = ctx.measureText(label).width + 6;
+      const ly = sy(y2) + 4;
+      ctx.fillStyle = ok ? 'rgba(22, 163, 74, 0.92)' : 'rgba(220, 38, 38, 0.92)';
+      ctx.fillRect(sx(x1), ly, tw, 14);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(label, sx(x1) + 3, ly + 11);
+    }
+
     if (person.keypoints && person.keypoints.length > 0) {
       ctx.strokeStyle = '#22c55e';
       ctx.lineWidth = 1.5;
@@ -91,6 +126,29 @@ function drawOverlayOnly(
         ctx.stroke();
       }
     }
+  }
+
+  const drawnTrackIds = new Set(
+    frame.persons.map((p) => p.trackId).filter((id): id is number => id != null),
+  );
+  for (const track of frame.tracks ?? []) {
+    if (!track.orphan && drawnTrackIds.has(track.trackId)) {
+      continue;
+    }
+    const [x1, y1, x2, y2] = track.bbox;
+    ctx.strokeStyle = track.orphan ? '#a855f7' : '#f97316';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(sx(x1), sy(y1), sx(x2) - sx(x1), sy(y2) - sy(y1));
+    ctx.setLineDash([]);
+    const tag = track.globalId?.trim() || `loc#${track.trackId}`;
+    ctx.font = '10px ui-monospace, monospace';
+    const label = track.orphan ? `${tag} (track)` : tag;
+    const tw = ctx.measureText(label).width + 6;
+    ctx.fillStyle = track.orphan ? 'rgba(168, 85, 247, 0.9)' : 'rgba(249, 115, 22, 0.9)';
+    ctx.fillRect(sx(x1), sy(y2) + 2, tw, 14);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(label, sx(x1) + 3, sy(y2) + 13);
   }
 
   for (const face of frame.faces) {

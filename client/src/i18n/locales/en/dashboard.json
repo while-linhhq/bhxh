@@ -14,12 +14,15 @@
     "title": "Debug — {{name}}",
     "titleFallback": "Camera debug",
     "connecting": "Connecting stream…",
-    "legendPerson": "Person (YOLO)",
+    "legendPerson": "YOLO det (blue)",
+    "legendTrack": "ByteTrack bbox (orange, dashed)",
+    "legendIou": "IoU intersection (green ≥ thresh / red below)",
     "legendFace": "Face",
     "legendSkeleton": "Skeleton",
     "fps": "{{fps}} FPS",
     "frameTime": "Frame time: {{time}}",
-    "hint": "Pipeline debug overlay — person bbox, face bbox, and ByteTrack IDs.",
+    "iouThreshold": "ByteTrack match threshold (IoU): {{pct}}%",
+    "hint": "YOLO det vs ByteTrack track: filled region = intersection; IoU % vs bytetrack_match_thresh.",
     "close": "Close"
   },
   "cameraFps": {

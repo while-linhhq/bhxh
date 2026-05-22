@@ -14,12 +14,15 @@
     "title": "Debug — {{name}}",
     "titleFallback": "Debug camera",
     "connecting": "Đang kết nối luồng…",
-    "legendPerson": "Người (YOLO)",
+    "legendPerson": "Det YOLO (xanh)",
+    "legendTrack": "Track ByteTrack (cam, nét đứt)",
+    "legendIou": "Giao IoU (xanh ≥ ngưỡng / đỏ < ngưỡng)",
     "legendFace": "Khuôn mặt",
     "legendSkeleton": "Skeleton",
     "fps": "{{fps}} FPS",
     "frameTime": "Thời điểm frame: {{time}}",
-    "hint": "Overlay phục vụ debug pipeline — bbox người, mặt và track ID từ ByteTrack.",
+    "iouThreshold": "Ngưỡng ByteTrack match (IoU): {{pct}}%",
+    "hint": "Det vs track ByteTrack: vùng giao = IoU; nhãn IoU % so với bytetrack_match_thresh.",
     "close": "Đóng"
   },
   "cameraFps": {
