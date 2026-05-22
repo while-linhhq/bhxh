@@ -20,12 +20,23 @@ declare global {
   }
 }
 
-export async function authenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
+function extractAccessToken(req: Request): string | null {
   const header = req.headers.authorization;
-  if (!header?.startsWith('Bearer ')) {
+  if (header?.startsWith('Bearer ')) {
+    return header.slice(7);
+  }
+  const q = req.query.access_token;
+  if (typeof q === 'string' && q.trim()) {
+    return q.trim();
+  }
+  return null;
+}
+
+export async function authenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
+  const token = extractAccessToken(req);
+  if (!token) {
     return next(new AppError('Unauthorized', 401, 'UNAUTHORIZED'));
   }
-  const token = header.slice(7);
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
     req.user = {
