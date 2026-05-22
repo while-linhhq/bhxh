@@ -17,12 +17,17 @@ APP_SETTINGS_AI_KEYS = (
     'num_inference_workers',
     'pipeline_fps',
     'body_track_fps',  # legacy — fallback if pipeline_fps unset
+    'yolo_person_conf_threshold',
     'reid_timeout_seconds',
     'reid_similarity_threshold',
+    'face_det_threshold',
     'face_match_threshold',
     'face_confirm_threshold',
+    'face_instant_threshold',
+    'face_fast_threshold',
     'face_confirm_min_votes',
     'stranger_mark_min_votes',
+    'stranger_dedup_threshold',
     'camera_topology',
     # ReID & skeleton
     'combined_reid_threshold',

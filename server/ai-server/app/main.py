@@ -11,7 +11,7 @@ from app.pipeline.inference import load_all_models
 from app.pipeline.orchestrator import Orchestrator
 from app.storage.minio_client import init_buckets
 from app.storage.postgres import close_pool, create_pool
-from app.storage.vector_db import init_collection
+from app.storage.vector_db import init_collection, init_stranger_collection
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -34,6 +34,7 @@ def create_app() -> FastAPIOffline:
         await close_stale_visits()
         init_buckets()
         init_collection()
+        init_stranger_collection()
         load_all_models()
         cameras_endpoint.set_orchestrator(_orchestrator)
         loop = asyncio.get_event_loop()

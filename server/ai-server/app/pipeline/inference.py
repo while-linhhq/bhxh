@@ -76,6 +76,15 @@ def _iou_xyxy(a: list[float], b: list[float]) -> float:
     return inter / (a_area + b_area - inter + 1e-8)
 
 
+def _yolo_person_conf() -> float:
+    return app_db.runtime_float(
+        'yolo_person_conf_threshold',
+        settings.yolo_person_conf_threshold,
+        0.0,
+        1.0,
+    )
+
+
 def _run_detect(frame: np.ndarray, imgsz: int) -> tuple[Any | None, list[dict]]:
     """Primary pipeline stage: person detection boxes (class 0)."""
     if _yolo_detect is None:
@@ -83,12 +92,14 @@ def _run_detect(frame: np.ndarray, imgsz: int) -> tuple[Any | None, list[dict]]:
 
     boxes_out: Any = None
     persons: list[dict] = []
+    conf = _yolo_person_conf()
     results = _yolo_detect(
         frame,
         classes=[0],
         verbose=False,
         imgsz=imgsz,
         device=_yolo_device,
+        conf=conf,
     )
     for r in results:
         boxes_out = r.boxes
@@ -114,6 +125,7 @@ def _attach_pose_keypoints(frame: np.ndarray, persons: list[dict], imgsz: int) -
         verbose=False,
         imgsz=imgsz,
         device=_yolo_device,
+        conf=_yolo_person_conf(),
     )
     for r in results:
         kps_data = r.keypoints
@@ -208,6 +220,7 @@ class InferenceWorkerPool:
                         'bbox': det.bbox,
                         'embedding': det.embedding,
                         'quality': det.quality,
+                        'crop': det.crop,   # numpy array — used for stranger face snapshot
                     })
 
             max_reid = app_db.runtime_int('max_reid_persons', settings.max_reid_persons, 1, 10)

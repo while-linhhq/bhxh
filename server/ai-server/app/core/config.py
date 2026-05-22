@@ -61,7 +61,9 @@ class Settings(BaseSettings):
     debug_preview_max_width: int = 640
     debug_preview_fps: float = 3.0
     debug_preview_jpeg_quality: int = 70
-    # Drop low-confidence YOLO boxes from debug overlay (does not affect pipeline tracking).
+    # Min YOLO person-detection confidence (class 0) — pipeline + debug preview overlay.
+    yolo_person_conf_threshold: float = 0.35
+    # Deprecated alias; use YOLO_PERSON_CONF_THRESHOLD. Kept for old .env only.
     debug_preview_min_person_conf: float = 0.35
 
     num_inference_workers: int = 1
@@ -69,11 +71,17 @@ class Settings(BaseSettings):
     pipeline_fps: int = 15
     reid_timeout_seconds: int = 30
     reid_similarity_threshold: float = 0.75
+    # InsightFace RetinaFace det_thresh — min detection score for a face box.
+    face_det_threshold: float = 0.5
     face_match_threshold: float = 0.65
-    face_confirm_threshold: float = 0.72
+    face_confirm_threshold: float = 0.72    # ≥3 votes needed at this avg score
+    face_instant_threshold: float = 0.88   # confirm immediately with 1 vote
+    face_fast_threshold: float = 0.80      # confirm with 2 votes
     face_confirm_min_votes: int = 3
     # After this many face votes with no employee above face_match_threshold → Redis stranger_alert.
-    stranger_mark_min_votes: int = 5
+    stranger_mark_min_votes: int = 3
+    # Stranger dedup: mean(ArcFace sim, OSNet body-crop sim) must be ≥ this to reuse stranger_id.
+    stranger_dedup_threshold: float = 0.55
     enrollment_min_images: int = 5
     enrollment_min_embeddings: int = 3
 

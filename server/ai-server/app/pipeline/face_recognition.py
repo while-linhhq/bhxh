@@ -6,6 +6,9 @@ from typing import Optional
 
 import numpy as np
 
+from app.core import app_settings_overrides as app_db
+from app.core.config import settings
+
 # insightface → skimage SimilarityTransform.estimate — noisy FutureWarning on every face.
 warnings.filterwarnings(
     'ignore',
@@ -16,6 +19,7 @@ warnings.filterwarnings(
 logger = logging.getLogger(__name__)
 
 _app: Optional[object] = None  # insightface FaceAnalysis app
+_last_prepare_thresh: Optional[float] = None
 
 
 @dataclass
@@ -26,8 +30,30 @@ class DetectedFace:
     crop: np.ndarray = field(repr=False, default_factory=lambda: np.array([]))
 
 
+def _face_det_thresh() -> float:
+    return app_db.runtime_float(
+        'face_det_threshold',
+        settings.face_det_threshold,
+        0.0,
+        1.0,
+    )
+
+
+def _ensure_prepared() -> None:
+    """Re-apply prepare when DB threshold changes (~15s cache)."""
+    global _last_prepare_thresh
+    if _app is None:
+        return
+    thresh = _face_det_thresh()
+    if _last_prepare_thresh == thresh:
+        return
+    _app.prepare(ctx_id=0, det_size=(640, 640), det_thresh=thresh)
+    _last_prepare_thresh = thresh
+    logger.info('InsightFace det_thresh updated to %.2f', thresh)
+
+
 def load_model(providers: list[str] | None = None) -> None:
-    global _app
+    global _app, _last_prepare_thresh
     try:
         import insightface
         from insightface.app import FaceAnalysis
@@ -43,9 +69,11 @@ def load_model(providers: list[str] | None = None) -> None:
                 'CPUExecutionProvider',
             ]
 
+        thresh = _face_det_thresh()
         _app = FaceAnalysis(name='buffalo_l', providers=providers)
-        _app.prepare(ctx_id=0, det_size=(640, 640))
-        logger.info('InsightFace (ArcFace buffalo_l) loaded')
+        _app.prepare(ctx_id=0, det_size=(640, 640), det_thresh=thresh)
+        _last_prepare_thresh = thresh
+        logger.info('InsightFace (ArcFace buffalo_l) loaded, det_thresh=%.2f', thresh)
     except ImportError:
         logger.warning('insightface not installed — face recognition disabled')
     except Exception as exc:
@@ -53,9 +81,12 @@ def load_model(providers: list[str] | None = None) -> None:
 
 
 def detect_and_embed(frame: np.ndarray) -> list[DetectedFace]:
-    """Detect all faces in a frame and return embeddings (quality is diagnostic / tie-break only)."""
+    """Detect faces above face_det_threshold and return normalized embeddings."""
     if _app is None:
         return []
+
+    _ensure_prepared()
+    thresh = _face_det_thresh()
 
     try:
         faces = _app.get(frame)
@@ -65,7 +96,11 @@ def detect_and_embed(frame: np.ndarray) -> list[DetectedFace]:
 
     results = []
     for face in faces:
-        quality = _face_quality(face)
+        det_score = float(getattr(face, 'det_score', 1.0))
+        if det_score < thresh:
+            continue
+
+        quality = _face_quality(face, det_score)
 
         emb: np.ndarray = face.embedding
         emb = emb / (np.linalg.norm(emb) + 1e-8)
@@ -82,10 +117,8 @@ def detect_and_embed(frame: np.ndarray) -> list[DetectedFace]:
     return results
 
 
-def _face_quality(face: object) -> float:
+def _face_quality(face: object, det_score: float) -> float:
     """Heuristic score for picking best face among several (not used to drop detections)."""
-    det_score = float(getattr(face, 'det_score', 1.0))
-    # Landmarks are 5 points; wider spread = better frontal alignment
     kps = getattr(face, 'kps', None)
     if kps is not None and len(kps) >= 5:
         spread = float(np.std(kps))

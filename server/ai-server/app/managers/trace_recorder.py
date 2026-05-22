@@ -3,19 +3,22 @@
 Snapshots: bucket `snapshots` (TTL). Duplicate vào `face-training` (vĩnh viễn) cho audit/retrain.
 """
 import asyncio
-import io
+import json
 import logging
+import uuid
 from datetime import datetime, date
 from typing import Optional
 
 import cv2
 import numpy as np
 
-from app.storage import minio_client, redis_client
+from app.storage import minio_client, redis_client, vector_db
 from app.storage.minio_layout import training_recognition_key
 from app.storage.postgres import acquire
 
 logger = logging.getLogger(__name__)
+
+STRANGER_SNAPSHOT_CHANNEL = 'stranger_snapshot'
 
 
 class TraceRecorder:
@@ -163,6 +166,86 @@ class TraceRecorder:
                 )
         except Exception as exc:
             logger.error('Snapshot save failed for visit %s: %s', visit_id, exc)
+
+    async def save_stranger_snapshots(
+        self,
+        stranger_id: str,
+        camera_id: str,
+        timestamp: float,
+        *,
+        face_crop: Optional[np.ndarray] = None,
+        body_crop: Optional[np.ndarray] = None,
+        face_emb: Optional[list[float]] = None,
+        body_emb: Optional[list[float]] = None,
+    ) -> None:
+        """Upload face/body crops, register Qdrant reference (max 4), notify app-server."""
+        if face_crop is None and body_crop is None:
+            return
+
+        try:
+            from app.core.config import settings as ai_settings
+
+            reference_id = str(uuid.uuid4())
+            now = datetime.fromtimestamp(timestamp)
+            date_path = now.strftime('%Y/%m/%d')
+            ts = now.strftime('%H%M%S%f')[:10]
+            base = f'strangers/{stranger_id}/references/{reference_id}'
+
+            face_path: Optional[str] = None
+            body_path: Optional[str] = None
+
+            if face_crop is not None:
+                ok, buf = cv2.imencode('.jpg', face_crop, [cv2.IMWRITE_JPEG_QUALITY, 90])
+                if ok:
+                    face_path = f'{base}/face_{camera_id}_{ts}.jpg'
+                    jpeg = buf.tobytes()
+                    minio_client.put_object(ai_settings.minio_bucket_snapshots, face_path, jpeg)
+                    train_key = training_recognition_key(
+                        identity_type='stranger',
+                        identity_id=stranger_id,
+                        camera_id=camera_id,
+                        ts_compact=ts,
+                        now=now,
+                    )
+                    minio_client.put_object(ai_settings.minio_bucket_face_training, train_key, jpeg)
+
+            if body_crop is not None:
+                ok, buf = cv2.imencode('.jpg', body_crop, [cv2.IMWRITE_JPEG_QUALITY, 90])
+                if ok:
+                    body_path = f'{base}/body_{camera_id}_{ts}.jpg'
+                    jpeg = buf.tobytes()
+                    minio_client.put_object(ai_settings.minio_bucket_snapshots, body_path, jpeg)
+
+            if not body_path and not face_path:
+                return
+
+            ref_vectors = vector_db.register_stranger_reference(
+                stranger_id,
+                reference_id,
+                face_emb=face_emb,
+                body_emb=body_emb,
+            )
+
+            loop = asyncio.get_event_loop()
+            await loop.run_in_executor(None, lambda: redis_client.get_sync_redis().publish(
+                STRANGER_SNAPSHOT_CHANNEL,
+                json.dumps({
+                    'stranger_id': stranger_id,
+                    'reference_id': reference_id,
+                    'snapshot_path': face_path,
+                    'body_snapshot_path': body_path or face_path,
+                    'face_snapshot_path': face_path,
+                    'qdrant_face_point_id': ref_vectors.face_point_id,
+                    'qdrant_body_point_id': ref_vectors.body_point_id,
+                    'face_score': ref_vectors.face_score,
+                    'body_score': ref_vectors.body_score,
+                    'avg_score': ref_vectors.avg_score,
+                    'is_baseline': ref_vectors.is_baseline,
+                    'pruned_reference_ids': ref_vectors.pruned_reference_ids,
+                }),
+            ))
+        except Exception as exc:
+            logger.error('Stranger snapshot failed for %s: %s', stranger_id, exc)
 
     # ------------------------------------------------------------------ #
     # Identity confirmation — update visits + trigger attendance

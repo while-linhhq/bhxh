@@ -11,11 +11,17 @@ from typing import Any
 
 from app.core import app_settings_overrides as app_db
 from app.core.config import settings
-from app.managers.track_manager import TrackEvent, TrackManager
+from app.managers.track_manager import TrackEvent, TrackManager, _hex_to_vec
 from app.managers.trace_recorder import TraceRecorder
 from app.pipeline.camera_metrics import metrics
 from app.pipeline.capture import FRAME_QUEUE_MAXSIZE, CameraCapture
-from app.pipeline.frame_utils import for_inference, for_trace_snapshot
+from app.pipeline.frame_utils import (
+    crop_xyxy,
+    for_inference,
+    for_trace_snapshot,
+    scale_bbox_between_frames,
+)
+from app.pipeline import reid
 from app.pipeline.inference import InferenceWorkerPool
 from app.pipeline.debug_preview import debug_preview
 from app.pipeline.tracker import CameraTracker
@@ -38,6 +44,7 @@ class Orchestrator:
         self._max_inflight = 1
         self._pool = InferenceWorkerPool(num_workers=nw)
         self._latest_frames: dict[str, Any] = {}
+        self._latest_raw_frames: dict[str, Any] = {}
         self._gc_counter = 0
         self._track_manager = TrackManager()
         self._trace_recorder = TraceRecorder()
@@ -97,6 +104,7 @@ class Orchestrator:
         self._prev_track_ids.pop(camera_id, None)
         self._inflight_per_camera.pop(camera_id, None)
         self._latest_frames.pop(camera_id, None)
+        self._latest_raw_frames.pop(camera_id, None)
         debug_preview.set_enabled(camera_id, False)
         metrics.remove_camera(camera_id)
         logger.info('Camera %s stopped', camera_id)
@@ -158,6 +166,7 @@ class Orchestrator:
                     continue
                 raw = frame_data.get('frame')
                 if raw is not None:
+                    self._latest_raw_frames[camera_id] = raw
                     self._latest_frames[camera_id] = for_inference(raw)
                 fut = self._pool.submit(frame_data)
                 self._inflight_per_camera[camera_id] = (
@@ -208,12 +217,18 @@ class Orchestrator:
 
         self._prev_track_ids[camera_id] = current_ids
 
-        # Assign face embeddings to nearest tracked person
+        # Assign face embeddings (and best crop) to nearest tracked person
         face_assignments: dict[int, list[list[float]]] = {}
+        face_best_crops: dict[int, object] = {}    # local_track_id → best-quality numpy crop
+        face_best_quality: dict[int, float] = {}
         for face in faces:
             nearest_id = self._assign_face_to_person(face['bbox'], tracked)
             if nearest_id is not None:
                 face_assignments.setdefault(nearest_id, []).append(face['embedding'])
+                q = float(face.get('quality', 0))
+                if q > face_best_quality.get(nearest_id, -1):
+                    face_best_quality[nearest_id] = q
+                    face_best_crops[nearest_id] = face.get('crop')
 
         preview_track_meta: dict[int, dict[str, str]] = {}
 
@@ -238,6 +253,12 @@ class Orchestrator:
             )
             global_id, identity_event = self._track_manager.process(event)
 
+            body_crop = self._crop_stranger_body(camera_id, tp.bbox)
+            if body_crop is not None:
+                body_emb = reid.extract_embedding(body_crop)
+                if body_emb:
+                    self._track_manager.set_last_body_emb(global_id, body_emb)
+
             info = self._track_manager.get_track_info(global_id)
             preview_track_meta[tp.local_track_id] = {
                 'globalId': global_id,
@@ -245,22 +266,41 @@ class Orchestrator:
                 'identityId': str(info.get('identity_id') or ''),
             }
 
+            # New track → record entry FIRST so the DB row exists before
+            # on_identity_confirmed() runs (critical for handoff-based identity).
+            # Always insert with 'unknown'; on_identity_confirmed updates it.
+            if tp.local_track_id not in prev_ids:
+                self._run_async(self._trace_recorder.on_enter(
+                    global_id,
+                    camera_id,
+                    'unknown',
+                    '',
+                    for_trace_snapshot(frame),
+                ))
+
             if identity_event:
                 self._run_async(self._trace_recorder.on_identity_confirmed(
                     global_id,
                     identity_event['type'],
                     identity_event['id'],
                 ))
-
-            # New track → record entry
-            if tp.local_track_id not in prev_ids:
-                self._run_async(self._trace_recorder.on_enter(
-                    global_id,
-                    camera_id,
-                    preview_track_meta[tp.local_track_id]['identityType'],
-                    preview_track_meta[tp.local_track_id]['identityId'],
-                    for_trace_snapshot(frame),
-                ))
+                if identity_event['type'] == 'stranger':
+                    face_crop = face_best_crops.get(tp.local_track_id)
+                    if body_crop is None:
+                        body_crop = self._crop_stranger_body(camera_id, tp.bbox)
+                    track_info = self._track_manager.get_track_info(global_id)
+                    face_emb = _hex_to_vec(track_info['last_face_emb']) if track_info.get('last_face_emb') else None
+                    body_emb = _hex_to_vec(track_info['last_body_emb']) if track_info.get('last_body_emb') else None
+                    if face_crop is not None or body_crop is not None:
+                        self._run_async(self._trace_recorder.save_stranger_snapshots(
+                            identity_event['id'],
+                            camera_id,
+                            timestamp,
+                            face_crop=face_crop,
+                            body_crop=body_crop,
+                            face_emb=face_emb,
+                            body_emb=body_emb,
+                        ))
 
         debug_preview.maybe_publish(
             camera_id,
@@ -272,18 +312,47 @@ class Orchestrator:
             preview_track_meta,
         )
 
+    def _crop_stranger_body(self, camera_id: str, bbox: list[float]):
+        """Body crop from latest raw RTSP frame; bbox is in inference-frame coordinates."""
+        raw = self._latest_raw_frames.get(camera_id)
+        inf = self._latest_frames.get(camera_id)
+        if raw is None or inf is None:
+            return None
+        scaled = scale_bbox_between_frames(bbox, inf.shape, raw.shape)
+        return crop_xyxy(raw, scaled, padding_ratio=0.02)
+
     def _assign_face_to_person(
         self,
         face_bbox: list[float],
         tracked: list,
     ) -> 'int | None':
-        """Find the tracked person whose bbox has highest IoU with the face bbox."""
-        best_id = None
-        best_iou = 0.3
+        """Assign face to the tracked person whose body contains the face center.
+
+        Face bbox (~60×80 px) vs full-body bbox (~100×400 px) yields IoU ≈ 0.05–0.12,
+        far below any useful IoU threshold. Instead we use face-center containment as
+        the primary signal, with a nearest-head fallback for occlusion cases.
+        """
+        fx1, fy1, fx2, fy2 = face_bbox[:4]
+        face_cx = (fx1 + fx2) / 2
+        face_cy = (fy1 + fy2) / 2
+
+        # Primary: face center lies inside the body bbox
         for tp in tracked:
-            iou = _iou(face_bbox, tp.bbox)
-            if iou > best_iou:
-                best_iou = iou
+            px1, py1, px2, py2 = tp.bbox[:4]
+            if px1 <= face_cx <= px2 and py1 <= face_cy <= py2:
+                return tp.local_track_id
+
+        # Fallback: nearest person by distance from face center to head region
+        # (top 15 % of bbox height avoids matching torso of a tall person behind)
+        best_id = None
+        best_dist = 150.0  # pixel cap — avoid assigning across people
+        for tp in tracked:
+            px1, py1, px2, py2 = tp.bbox[:4]
+            head_cx = (px1 + px2) / 2
+            head_cy = py1 + (py2 - py1) * 0.15
+            dist = ((face_cx - head_cx) ** 2 + (face_cy - head_cy) ** 2) ** 0.5
+            if dist < best_dist:
+                best_dist = dist
                 best_id = tp.local_track_id
         return best_id
 

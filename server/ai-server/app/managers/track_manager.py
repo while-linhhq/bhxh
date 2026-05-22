@@ -100,6 +100,10 @@ class TrackManager:
     def get_track_info(self, global_id: str) -> dict:
         return self._r.hgetall(f'track:{global_id}')
 
+    def set_last_body_emb(self, global_id: str, body_emb: list[float]) -> None:
+        """Latest OSNet embedding from raw-frame body crop (stranger dedup)."""
+        self._r.hset(f'track:{global_id}', 'last_body_emb', _vec_to_hex(body_emb))
+
     # ------------------------------------------------------------------ #
     # Global ID resolution
     # ------------------------------------------------------------------ #
@@ -114,6 +118,8 @@ class TrackManager:
                 'last_camera': event.camera_id,
                 'last_seen': event.timestamp,
             }
+            if event.appearance_vec:
+                updates['appearance_vec'] = _vec_to_hex(event.appearance_vec)
             if event.skeleton_vec:
                 updates['skeleton_vec'] = _vec_to_hex(event.skeleton_vec)
             self._r.hset(f'track:{global_id}', mapping=updates)
@@ -336,6 +342,9 @@ class TrackManager:
         else:
             identity_id, score = result
 
+        # Always keep the latest embedding for stranger face deduplication
+        self._r.hset(f'track:{global_id}', 'last_face_emb', _vec_to_hex(face_embedding))
+
         vote = json.dumps({'identity_id': identity_id, 'score': score, 'ts': time.time()})
         votes_key = f'identity_votes:{global_id}'
         self._r.lpush(votes_key, vote)
@@ -354,15 +363,19 @@ class TrackManager:
     def _evaluate_votes(self, global_id: str, votes_key: str) -> None:
         raw_votes = self._r.lrange(votes_key, 0, -1)
         votes = [json.loads(v) for v in raw_votes]
-
-        min_votes = app_db.runtime_int(
-            'face_confirm_min_votes', settings.face_confirm_min_votes, 1, 50,
-        )
-        if len(votes) < min_votes:
+        if not votes:
             return
 
         threshold = app_db.runtime_float(
             'face_match_threshold', settings.face_match_threshold, 0.0, 1.0,
+        )
+        # Tiered confirmation thresholds — confirm sooner when confidence is higher.
+        # instant (1 vote) → fast (2 votes) → normal (3+ votes)
+        instant_threshold = app_db.runtime_float(
+            'face_instant_threshold', settings.face_instant_threshold, 0.0, 1.0,
+        )
+        fast_threshold = app_db.runtime_float(
+            'face_fast_threshold', settings.face_fast_threshold, 0.0, 1.0,
         )
         confirm_threshold = app_db.runtime_float(
             'face_confirm_threshold', settings.face_confirm_threshold, 0.0, 1.0,
@@ -371,10 +384,7 @@ class TrackManager:
         candidates = [v for v in votes if v['score'] >= threshold and v['identity_id']]
         if not candidates:
             stranger_need = app_db.runtime_int(
-                'stranger_mark_min_votes',
-                settings.stranger_mark_min_votes,
-                max(1, min_votes),
-                100,
+                'stranger_mark_min_votes', settings.stranger_mark_min_votes, 1, 100,
             )
             if len(votes) >= stranger_need:
                 self._mark_stranger(global_id)
@@ -384,7 +394,12 @@ class TrackManager:
         winner_id, count = counter.most_common(1)[0]
         avg_score = float(np.mean([v['score'] for v in candidates if v['identity_id'] == winner_id]))
 
-        if count >= min_votes and avg_score >= confirm_threshold:
+        should_confirm = (
+            (count >= 1 and avg_score >= instant_threshold) or
+            (count >= 2 and avg_score >= fast_threshold) or
+            (count >= 3 and avg_score >= confirm_threshold)
+        )
+        if should_confirm:
             self._assign_employee(global_id, winner_id, avg_score)
 
     def _assign_employee(self, global_id: str, employee_id: str, confidence: float) -> None:
@@ -415,7 +430,37 @@ class TrackManager:
         if self._r.hget(f'track:{global_id}', 'identity_type') == 'stranger':
             return  # idempotent
 
-        stranger_id = str(uuid.uuid4())
+        from app.storage import vector_db
+
+        dedup_threshold = app_db.runtime_float(
+            'stranger_dedup_threshold', settings.stranger_dedup_threshold, 0.0, 1.0,
+        )
+
+        face_emb_hex = self._r.hget(f'track:{global_id}', 'last_face_emb')
+        face_emb: list[float] | None = _hex_to_vec(face_emb_hex) if face_emb_hex else None
+
+        body_emb_hex = self._r.hget(f'track:{global_id}', 'last_body_emb')
+        body_emb: list[float] | None = _hex_to_vec(body_emb_hex) if body_emb_hex else None
+
+        stranger_id: str | None = None
+        match = vector_db.resolve_stranger_dedup(face_emb, body_emb, dedup_threshold)
+        if match:
+            stranger_id, avg_sim = match
+            logger.info(
+                'Stranger dedup: %s → reuse %s (avg_sim=%.3f, threshold=%.2f, face=%s body=%s)',
+                global_id,
+                stranger_id,
+                avg_sim,
+                dedup_threshold,
+                'yes' if face_emb else 'no',
+                'yes' if body_emb else 'no',
+            )
+
+        if not stranger_id:
+            stranger_id = str(uuid.uuid4())
+
+        # Qdrant reference vectors are registered in save_stranger_snapshots (paired + prune).
+
         self._r.hset(f'track:{global_id}', mapping={
             'identity_type': 'stranger',
             'identity_id': stranger_id,

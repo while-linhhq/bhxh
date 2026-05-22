@@ -1,0 +1,13 @@
+"""Internal stranger reference maintenance (Qdrant)."""
+
+from fastapi import APIRouter
+
+from app.storage import vector_db
+
+router = APIRouter()
+
+
+@router.delete('/strangers/references/{reference_id}')
+def delete_stranger_reference(reference_id: str) -> dict[str, bool]:
+    vector_db.delete_stranger_reference_points(reference_id)
+    return {'success': True}
