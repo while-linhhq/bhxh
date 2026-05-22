@@ -22,8 +22,10 @@ export interface SettingsSnapshot {
   enrollmentMinEmbeddings: number;
   numInferenceWorkers: number;
   pipelineFps: number;
+  yoloPersonConfThreshold: number;
   reidTimeoutSeconds: number;
   reidSimilarityThreshold: number;
+  faceDetThreshold: number;
   faceMatchThreshold: number;
   faceConfirmThreshold: number;
   faceConfirmMinVotes: number;
@@ -38,6 +40,9 @@ export interface SettingsSnapshot {
   bytetrackNewTrackThresh: number;
   bytetrackBuffer: number;
   bytetrackMatchThresh: number;
+  faceInstantThreshold: number;
+  faceFastThreshold: number;
+  strangerDedupThreshold: number;
 }
 
 function defaultsFromEnv(): Omit<SettingsSnapshot, 'corsOrigins'> & { corsOriginRaw: string } {
@@ -57,8 +62,10 @@ function defaultsFromEnv(): Omit<SettingsSnapshot, 'corsOrigins'> & { corsOrigin
     enrollmentMinEmbeddings: a.enrollmentMinEmbeddings,
     numInferenceWorkers: a.numInferenceWorkers,
     pipelineFps: a.pipelineFps,
+    yoloPersonConfThreshold: a.yoloPersonConfThreshold,
     reidTimeoutSeconds: a.reidTimeoutSeconds,
     reidSimilarityThreshold: a.reidSimilarityThreshold,
+    faceDetThreshold: a.faceDetThreshold,
     faceMatchThreshold: a.faceMatchThreshold,
     faceConfirmThreshold: a.faceConfirmThreshold,
     faceConfirmMinVotes: a.faceConfirmMinVotes,
@@ -73,6 +80,9 @@ function defaultsFromEnv(): Omit<SettingsSnapshot, 'corsOrigins'> & { corsOrigin
     bytetrackNewTrackThresh: a.bytetrackNewTrackThresh,
     bytetrackBuffer: a.bytetrackBuffer,
     bytetrackMatchThresh: a.bytetrackMatchThresh,
+    faceInstantThreshold: a.faceInstantThreshold,
+    faceFastThreshold: a.faceFastThreshold,
+    strangerDedupThreshold: a.strangerDedupThreshold,
   };
 }
 
@@ -105,8 +115,10 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
   | 'enrollmentMinEmbeddings'
   | 'numInferenceWorkers'
   | 'pipelineFps'
+  | 'yoloPersonConfThreshold'
   | 'reidTimeoutSeconds'
   | 'reidSimilarityThreshold'
+  | 'faceDetThreshold'
   | 'faceMatchThreshold'
   | 'faceConfirmThreshold'
   | 'faceConfirmMinVotes'
@@ -121,6 +133,9 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
   | 'bytetrackNewTrackThresh'
   | 'bytetrackBuffer'
   | 'bytetrackMatchThresh'
+  | 'faceInstantThreshold'
+  | 'faceFastThreshold'
+  | 'strangerDedupThreshold'
 > {
   return {
     enrollmentMinImages: parseIntBounded(map.get('enrollment_min_images'), d.enrollmentMinImages, 1, 30),
@@ -137,6 +152,12 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
       1,
       120,
     ),
+    yoloPersonConfThreshold: parseFloatBounded(
+      map.get('yolo_person_conf_threshold'),
+      d.yoloPersonConfThreshold,
+      0,
+      1,
+    ),
     reidTimeoutSeconds: parseIntBounded(map.get('reid_timeout_seconds'), d.reidTimeoutSeconds, 1, 600),
     reidSimilarityThreshold: parseFloatBounded(
       map.get('reid_similarity_threshold'),
@@ -144,6 +165,7 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
       0,
       1,
     ),
+    faceDetThreshold: parseFloatBounded(map.get('face_det_threshold'), d.faceDetThreshold, 0, 1),
     faceMatchThreshold: parseFloatBounded(map.get('face_match_threshold'), d.faceMatchThreshold, 0, 1),
     faceConfirmThreshold: parseFloatBounded(
       map.get('face_confirm_threshold'),
@@ -168,6 +190,9 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
     bytetrackNewTrackThresh: parseFloatBounded(map.get('bytetrack_new_track_thresh'), d.bytetrackNewTrackThresh, 0, 1),
     bytetrackBuffer: parseIntBounded(map.get('bytetrack_buffer'), d.bytetrackBuffer, 1, 300),
     bytetrackMatchThresh: parseFloatBounded(map.get('bytetrack_match_thresh'), d.bytetrackMatchThresh, 0, 1),
+    faceInstantThreshold: parseFloatBounded(map.get('face_instant_threshold'), d.faceInstantThreshold, 0, 1),
+    faceFastThreshold: parseFloatBounded(map.get('face_fast_threshold'), d.faceFastThreshold, 0, 1),
+    strangerDedupThreshold: parseFloatBounded(map.get('stranger_dedup_threshold'), d.strangerDedupThreshold, 0, 1),
   };
 }
 

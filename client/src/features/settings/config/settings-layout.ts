@@ -36,7 +36,6 @@ export const ENV_ONLY_PARAMS: readonly EnvOnlyParam[] = [
   { envVar: 'DEBUG_PREVIEW_MAX_WIDTH', category: 'debug', server: 'ai-server' },
   { envVar: 'DEBUG_PREVIEW_FPS', category: 'debug', server: 'ai-server' },
   { envVar: 'DEBUG_PREVIEW_JPEG_QUALITY', category: 'debug', server: 'ai-server' },
-  { envVar: 'DEBUG_PREVIEW_MIN_PERSON_CONF', category: 'debug', server: 'ai-server' },
   { envVar: 'JWT_SECRET', category: 'secrets', server: 'app-server' },
   { envVar: 'MINIO_ACCESS_KEY', category: 'secrets', server: 'both' },
   { envVar: 'MINIO_SECRET_KEY', category: 'secrets', server: 'both' },

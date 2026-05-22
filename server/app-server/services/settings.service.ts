@@ -34,10 +34,14 @@ function effectiveAsString(key: SettingKey): string {
       return String(s.numInferenceWorkers);
     case 'pipeline_fps':
       return String(s.pipelineFps);
+    case 'yolo_person_conf_threshold':
+      return String(s.yoloPersonConfThreshold);
     case 'reid_timeout_seconds':
       return String(s.reidTimeoutSeconds);
     case 'reid_similarity_threshold':
       return String(s.reidSimilarityThreshold);
+    case 'face_det_threshold':
+      return String(s.faceDetThreshold);
     case 'face_match_threshold':
       return String(s.faceMatchThreshold);
     case 'face_confirm_threshold':
@@ -66,6 +70,12 @@ function effectiveAsString(key: SettingKey): string {
       return String(s.bytetrackBuffer);
     case 'bytetrack_match_thresh':
       return String(s.bytetrackMatchThresh);
+    case 'face_instant_threshold':
+      return String(s.faceInstantThreshold);
+    case 'face_fast_threshold':
+      return String(s.faceFastThreshold);
+    case 'stranger_dedup_threshold':
+      return String(s.strangerDedupThreshold);
     default: {
       const _x: never = key;
       return _x;

@@ -31,9 +31,9 @@
     "security": "CORS và thời hạn JWT cho app-server.",
     "integrations": "URL gọi sang ai-server từ app-server.",
     "storage": "Tên bucket và endpoint MinIO (secret vẫn ở .env).",
-    "pipeline": "Tần suất xử lý frame và số worker GPU — ảnh hưởng độ trễ và tải GPU.",
+    "pipeline": "Tần suất xử lý frame, worker GPU và ngưỡng YOLO phát hiện người.",
     "enrollment": "Quy tắc tối thiểu khi upload ảnh đăng ký nhân viên.",
-    "face": "Vote mặt so với Qdrant để xác nhận nhân viên trên một track (global_id).",
+    "face": "Detect mặt (InsightFace) và vote so Qdrant để xác nhận nhân viên trên track.",
     "stranger": "Khi không khớp gallery sau đủ vote → ghi nhận người lạ.",
     "reid": "Ghép lại track khi ByteTrack mất ID: OSNet appearance, skeleton, handoff camera.",
     "pose": "Lọc keypoint YOLO pose trước khi tính vector skeleton.",
@@ -137,6 +137,11 @@
       "hint": "Số frame/giây qua capture + YOLO + face + Re-ID.",
       "detail": "Càng cao càng nhiều vote mặt và cập nhật track, nhưng tăng tải GPU/RAM. Độ phân giải frame do INFERENCE_MAX_WIDTH trong ai-server .env (0 = full RTSP)."
     },
+    "yolo_person_conf_threshold": {
+      "label": "YOLO — ngưỡng confidence người",
+      "hint": "Chỉ giữ bbox person (class 0) có conf ≥ ngưỡng.",
+      "detail": "Áp dụng model detect + pose, ByteTrack, OSNet/body crop và overlay debug preview. Cao hơn → ít box nhiễu, dễ mất người xa; thấp hơn → bắt xa hơn, dễ false positive."
+    },
     "num_inference_workers": {
       "label": "Số worker suy luận",
       "hint": "Thread pool infer; GPU vẫn xử lý tuần tự 1 job.",
@@ -151,6 +156,11 @@
       "label": "Tối thiểu ảnh có mặt",
       "hint": "Sau detect InsightFace, cần ít nhất N embedding.",
       "detail": "Ảnh không detect được mặt bị bỏ qua. Mean embedding được upsert Qdrant."
+    },
+    "face_det_threshold": {
+      "label": "InsightFace — ngưỡng detect mặt",
+      "hint": "RetinaFace det_thresh: chỉ giữ bbox có det_score ≥ ngưỡng.",
+      "detail": "Áp dụng lúc prepare + lọc sau infer. Cao hơn → ít mặt nhiễu, dễ bỏ mặt xa/nhỏ; thấp hơn → nhiều vote hơn, dễ false positive. Khác các ngưỡng vote/so Qdrant bên dưới."
     },
     "face_match_threshold": {
       "label": "Ngưỡng vote — ứng viên employee",
@@ -171,6 +181,11 @@
       "label": "Số vote để ghi nhận người lạ",
       "hint": "Khi đủ vote mà không có employee đạt face_match_threshold.",
       "detail": "Phải ≥ face_confirm_min_votes. Sau khi mark stranger, visit subject_visits cập nhật identity_type=stranger và phát stranger_alert qua WebSocket."
+    },
+    "stranger_dedup_threshold": {
+      "label": "Ngưỡng gộp người lạ (mặt + body)",
+      "hint": "Trung bình cosine ArcFace và OSNet body ≥ ngưỡng → dùng lại cùng stranger_id.",
+      "detail": "Khi mark stranger, hệ thống so khớp embedding khuôn mặt (Qdrant stranger_faces) và body crop từ frame camera (stranger_bodies). Chỉ gộp khi cùng một stranger_id nằm top-k cả hai; điểm = (sim_mặt + sim_body) / 2. Thấp hơn face_match_threshold vì người lạ ít ảnh enroll."
     },
     "reid_timeout_seconds": {
       "label": "Cửa sổ Re-ID (giây)",
@@ -295,8 +310,8 @@
       "detail": "1–100. Thấp = băng thông nhỏ, artifact nhiều."
     },
     "DEBUG_PREVIEW_MIN_PERSON_CONF": {
-      "label": "Preview — conf bbox tối thiểu",
-      "detail": "Chỉ lọc overlay debug; pipeline tracking vẫn dùng full YOLO output."
+      "label": "Preview — conf bbox tối thiểu (legacy)",
+      "detail": "Đã thay bằng «YOLO — ngưỡng confidence người» (yolo_person_conf_threshold) trong nhóm Pipeline. Chỉ dùng .env nếu chưa migrate."
     },
     "JWT_SECRET": {
       "label": "JWT signing secret",

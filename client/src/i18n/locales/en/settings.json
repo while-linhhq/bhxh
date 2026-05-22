@@ -31,7 +31,7 @@
     "security": "CORS and JWT lifetimes for app-server.",
     "integrations": "Base URL used by app-server to call ai-server.",
     "storage": "MinIO endpoint and bucket names (secrets stay in .env).",
-    "pipeline": "Frame throughput and GPU worker count — latency vs load.",
+    "pipeline": "Frame throughput, GPU workers, and YOLO person-detection confidence.",
     "enrollment": "Minimum rules when uploading employee face images.",
     "face": "Face votes against Qdrant to confirm an employee on a track (global_id).",
     "stranger": "When gallery match fails after enough votes → mark stranger.",
@@ -137,6 +137,11 @@
       "hint": "Frames per second through capture + YOLO + face + Re-ID.",
       "detail": "Higher = more face votes and track updates, more GPU/RAM. Frame width from INFERENCE_MAX_WIDTH in ai-server .env (0 = full RTSP)."
     },
+    "yolo_person_conf_threshold": {
+      "label": "YOLO — min person confidence",
+      "hint": "Keep person boxes (class 0) only when conf ≥ threshold.",
+      "detail": "Used for detect + pose models, ByteTrack, OSNet/body crops, and debug preview overlay. Higher = fewer noisy boxes, may miss distant people; lower = more detections, more false positives."
+    },
     "num_inference_workers": {
       "label": "Inference worker count",
       "hint": "Infer thread pool; GPU still runs one job at a time.",
@@ -151,6 +156,11 @@
       "label": "Minimum faces detected",
       "hint": "After InsightFace detect, need at least N embeddings.",
       "detail": "Images without a face are skipped. Mean embedding is upserted to Qdrant."
+    },
+    "face_det_threshold": {
+      "label": "InsightFace — face detection threshold",
+      "hint": "RetinaFace det_thresh: keep boxes with det_score ≥ threshold.",
+      "detail": "Applied at prepare() and post-filter after infer. Higher = fewer noisy faces, may miss small/distant faces; lower = more votes, more false positives. Separate from Qdrant match/vote thresholds below."
     },
     "face_match_threshold": {
       "label": "Vote threshold — employee candidate",
@@ -171,6 +181,11 @@
       "label": "Votes to mark stranger",
       "hint": "When enough votes and no employee ≥ face_match_threshold.",
       "detail": "Must be ≥ face_confirm_min_votes. Updates subject_visits to stranger and emits stranger_alert via WebSocket."
+    },
+    "stranger_dedup_threshold": {
+      "label": "Stranger merge threshold (face + body)",
+      "hint": "Reuse stranger_id when mean ArcFace + OSNet body cosine ≥ this value.",
+      "detail": "On mark stranger, matches ArcFace (stranger_faces) and OSNet body crop from the camera frame (stranger_bodies). Merge only when the same stranger_id ranks in top-k for both; score = (face_sim + body_sim) / 2. Typically lower than face_match_threshold."
     },
     "reid_timeout_seconds": {
       "label": "Re-ID window (seconds)",
@@ -295,8 +310,8 @@
       "detail": "1–100. Lower = less bandwidth, more artifacts."
     },
     "DEBUG_PREVIEW_MIN_PERSON_CONF": {
-      "label": "Preview — min person conf",
-      "detail": "Filters debug overlay only; pipeline tracking uses full YOLO output."
+      "label": "Preview — min person conf (legacy)",
+      "detail": "Replaced by «YOLO — min person confidence» (yolo_person_conf_threshold) under Pipeline. Use .env only if not migrated."
     },
     "JWT_SECRET": {
       "label": "JWT signing secret",
