@@ -34,6 +34,7 @@ export async function removeEnrollment(employeeId: string): Promise<void> {
 export interface VerifyEnrollmentAiPayload {
   success: boolean;
   employeeId: string;
+  matchThreshold: number;
   images: Array<{
     filename: string;
     ok: boolean;
@@ -41,12 +42,14 @@ export interface VerifyEnrollmentAiPayload {
     facesDetected?: number;
     bestFaceQuality?: number;
     bbox?: number[];
-    qdrantTopMatch?: { identityId: string; score: number };
-    qdrantTop5?: Array<{ identityId: string; score: number }>;
-    expectedEmployeeRank?: number | null;
-    expectedIsQdrantTop1?: boolean;
-    cosineToEnrolledTemplate?: number | null;
     enrolledTemplatePresent?: boolean;
+    similarityScore?: number | null;
+    similaritySource?: 'enrolled_template' | 'qdrant_rank' | null;
+    isEmployeeMatch?: boolean;
+    matchThreshold?: number;
+    pipelineIdentifiedId?: string | null;
+    pipelineBestMatch?: { identityId: string; score: number } | null;
+    qdrantTop5?: Array<{ identityId: string; score: number }>;
   }>;
 }
 
@@ -83,6 +86,10 @@ export interface CameraPipelineStatus {
 export async function getCamerasStatus(): Promise<{ cameras: CameraPipelineStatus[] }> {
   const { data } = await aiHttp.get<{ cameras: CameraPipelineStatus[] }>('/internal/cameras/status');
   return data;
+}
+
+export async function deleteStrangerReferencePoints(referenceId: string): Promise<void> {
+  await aiHttp.delete(`/internal/strangers/references/${referenceId}`);
 }
 
 export async function setDebugPreview(cameraId: string, enabled: boolean): Promise<void> {

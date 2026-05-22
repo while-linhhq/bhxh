@@ -8,8 +8,9 @@ import { broadcastCameraStats, type CameraStatsSsePayload } from './camera-stats
 import { debugPreviewRoom } from './socket.js';
 import { redisSub } from './redis.js';
 import { logger } from '../utils/logger.js';
+import { db } from './db.js';
 
-const CHANNELS = ['checkin_event', 'stranger_alert', 'camera_stats', 'debug_frame'] as const;
+const CHANNELS = ['checkin_event', 'stranger_alert', 'stranger_snapshot', 'camera_stats', 'debug_frame'] as const;
 
 export async function startEventSubscriber(io: SocketServer): Promise<void> {
   if (redisSub.status !== 'ready') {
@@ -34,12 +35,92 @@ export async function startEventSubscriber(io: SocketServer): Promise<void> {
       }
 
       if (channel === 'stranger_alert') {
+        const strangerId = data.stranger_id as string;
+        const cameraId = data.camera_id as string;
+        const ts = new Date((data.timestamp as number) * 1000);
+
+        db.stranger.upsert({
+          where: { id: strangerId },
+          create: { id: strangerId, firstCamera: cameraId, firstSeenAt: ts, isResolved: false },
+          update: {},
+        }).catch((err: unknown) => logger.error({ err }, 'Failed to persist stranger'));
+
         io.to('security_room').emit('stranger_detected', {
-          strangerId: data.stranger_id,
-          cameraId: data.camera_id,
+          strangerId,
+          cameraId,
           globalTrackId: data.global_track_id,
           timestamp: data.timestamp,
         });
+        return;
+      }
+
+      if (channel === 'stranger_snapshot') {
+        const strangerId = data.stranger_id as string;
+        const referenceId = data.reference_id as string | undefined;
+        const snapshotPath = data.snapshot_path as string | undefined;
+        const bodySnapshotPath = data.body_snapshot_path as string | undefined;
+        const faceSnapshotPath = data.face_snapshot_path as string | undefined;
+        if (!strangerId) {
+          return;
+        }
+
+        const prunedIds = Array.isArray(data.pruned_reference_ids)
+          ? (data.pruned_reference_ids as string[]).filter((id) => typeof id === 'string')
+          : [];
+
+        void (async () => {
+          try {
+            if (prunedIds.length > 0) {
+              await db.strangerReference.deleteMany({
+                where: { id: { in: prunedIds }, strangerId },
+              });
+            }
+
+            if (referenceId && bodySnapshotPath) {
+              const faceScore = typeof data.face_score === 'number' ? data.face_score : null;
+              const bodyScore = typeof data.body_score === 'number' ? data.body_score : null;
+              const avgScore = typeof data.avg_score === 'number' ? data.avg_score : null;
+              const isBaseline = data.is_baseline === true;
+
+              await db.strangerReference.create({
+                data: {
+                  id: referenceId,
+                  strangerId,
+                  bodySnapshotPath,
+                  faceSnapshotPath: faceSnapshotPath ?? snapshotPath ?? null,
+                  qdrantFacePointId:
+                    typeof data.qdrant_face_point_id === 'number'
+                      ? BigInt(data.qdrant_face_point_id)
+                      : null,
+                  qdrantBodyPointId:
+                    typeof data.qdrant_body_point_id === 'number'
+                      ? BigInt(data.qdrant_body_point_id)
+                      : null,
+                  faceScore,
+                  bodyScore,
+                  avgScore,
+                  isBaseline,
+                },
+              });
+            }
+
+            const patch: { snapshotPath?: string; bodySnapshotPath?: string } = {};
+            if (snapshotPath) {
+              patch.snapshotPath = snapshotPath;
+            }
+            if (bodySnapshotPath) {
+              patch.bodySnapshotPath = bodySnapshotPath;
+            }
+            if (Object.keys(patch).length > 0) {
+              await db.stranger.update({
+                where: { id: strangerId },
+                data: patch,
+              });
+            }
+          } catch (err: unknown) {
+            logger.error({ err, strangerId, referenceId }, 'Failed to persist stranger reference');
+          }
+        })();
         return;
       }
 
