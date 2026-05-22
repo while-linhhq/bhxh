@@ -18,7 +18,15 @@ function scoreAsPercent(score: number, dash: string): string {
   return `${s.toFixed(1)}%`;
 }
 
-function ResultRow({ row }: { row: VerifyImageRow }) {
+function ResultRow({
+  row,
+  employeeId,
+  defaultThreshold,
+}: {
+  row: VerifyImageRow;
+  employeeId: string;
+  defaultThreshold: number;
+}) {
   const { t } = useTranslation(['enrollment', 'common']);
   const dash = t('common:dash');
 
@@ -32,51 +40,71 @@ function ResultRow({ row }: { row: VerifyImageRow }) {
     return (
       <tr className="border-b border-neutral-100">
         <td className="py-2 pr-2 font-mono text-xs">{row.filename}</td>
-        <td colSpan={5} className="py-2 text-sm text-danger-600">
+        <td colSpan={4} className="py-2 text-sm text-danger-600">
           {errorMsg}
         </td>
       </tr>
     );
   }
-  const top = row.qdrantTopMatch;
-  const cos = row.cosineToEnrolledTemplate;
+
+  const threshold = row.matchThreshold ?? defaultThreshold;
+  const thresholdPct = scoreAsPercent(threshold, dash);
+  const sim = row.similarityScore;
+  const isMatch = Boolean(row.isEmployeeMatch);
+  const pipelineId = row.pipelineIdentifiedId;
+  const pipelineBest = row.pipelineBestMatch;
+
   return (
     <tr className="border-b border-neutral-100 align-top">
       <td className="py-2 pr-2 font-mono text-xs break-all">{row.filename}</td>
-      <td className="py-2 text-sm">{row.facesDetected ?? t('common:dash')}</td>
+      <td className="py-2 text-sm">{row.facesDetected ?? dash}</td>
       <td className="py-2 text-sm">{scoreAsPercent(row.bestFaceQuality ?? 0, dash)}</td>
       <td className="py-2 text-sm">
-        {top ? (
+        <div className="flex items-center gap-2 flex-wrap">
+          <Badge variant={isMatch ? 'active' : 'inactive'}>
+            {isMatch ? t('common:status.yes') : t('common:status.no')}
+          </Badge>
+        </div>
+        {!row.enrolledTemplatePresent && (
+          <p className="text-xs text-amber-700 mt-1">{t('enrollment:noEnrollmentVector')}</p>
+        )}
+      </td>
+      <td className="py-2 text-sm">
+        {sim != null ? (
           <>
-            <span className="font-mono text-xs">{top.identityId}</span>
-            <div className="text-neutral-600">
-              {t('enrollment:qdrantScore', { score: scoreAsPercent(top.score, dash) })}
+            <div>
+              <strong className={isMatch ? 'text-green-700' : 'text-danger-600'}>
+                {t('enrollment:similarityLine', {
+                  score: scoreAsPercent(sim, dash),
+                  threshold: thresholdPct,
+                })}
+              </strong>
+            </div>
+            <div className="text-xs text-neutral-500 mt-0.5">
+              {row.similaritySource === 'enrolled_template'
+                ? t('enrollment:similaritySourceTemplate')
+                : row.similaritySource === 'qdrant_rank'
+                  ? t('enrollment:similaritySourceRank')
+                  : null}
             </div>
           </>
         ) : (
-          t('common:dash')
+          <span className="text-neutral-500">{t('enrollment:similarityMissing')}</span>
         )}
       </td>
-      <td className="py-2 text-sm space-y-1">
-        <div>
-          {t('enrollment:top1Match')}{' '}
-          <Badge variant={row.expectedIsQdrantTop1 ? 'active' : 'inactive'}>
-            {row.expectedIsQdrantTop1 ? t('common:status.yes') : t('common:status.no')}
-          </Badge>
-        </div>
-        {row.expectedEmployeeRank != null && (
-          <div className="text-neutral-600 text-xs">
-            {t('enrollment:rankInTop5', { rank: row.expectedEmployeeRank })}
-          </div>
+      <td className="py-2 text-sm">
+        {pipelineId === employeeId ? (
+          <span className="text-green-700">{t('enrollment:pipelineSameEmployee')}</span>
+        ) : pipelineId ? (
+          <span className="text-amber-800">
+            {t('enrollment:pipelineOtherEmployee', {
+              id: pipelineId,
+              score: scoreAsPercent(pipelineBest?.score ?? 0, dash),
+            })}
+          </span>
+        ) : (
+          <span className="text-neutral-600">{t('enrollment:pipelineNoIdentification')}</span>
         )}
-        <div>
-          {t('enrollment:cosineVsEnrolled')}{' '}
-          {row.enrolledTemplatePresent && cos != null ? (
-            <strong>{scoreAsPercent(cos, dash)}</strong>
-          ) : (
-            <span className="text-neutral-500">{t('enrollment:noQdrantVector')}</span>
-          )}
-        </div>
       </td>
     </tr>
   );
@@ -152,6 +180,8 @@ export const EnrollmentVerificationView: FC = () => {
     },
   });
 
+  const matchThreshold = mutation.data?.verification.matchThreshold ?? 0.65;
+
   return (
     <div className="p-6 max-w-5xl">
       <div className="page-header mb-6">
@@ -213,6 +243,11 @@ export const EnrollmentVerificationView: FC = () => {
       {mutation.data && (
         <>
           <EmployeePanel data={mutation.data} />
+          <p className="text-sm text-neutral-600 mb-3">
+            {t('enrollment:thresholdNote', {
+              threshold: scoreAsPercent(matchThreshold, t('common:dash')),
+            })}
+          </p>
           <div className="card overflow-x-auto">
             <h3 className="text-sm font-semibold text-primary-800 p-4 border-b border-neutral-100">
               {t('enrollment:resultsTitle')}
@@ -223,13 +258,19 @@ export const EnrollmentVerificationView: FC = () => {
                   <th className="pb-2 pr-2">{t('enrollment:colFile')}</th>
                   <th className="pb-2 pr-2">{t('enrollment:colFaces')}</th>
                   <th className="pb-2 pr-2">{t('enrollment:colQuality')}</th>
-                  <th className="pb-2 pr-2">{t('enrollment:colTopQdrant')}</th>
-                  <th className="pb-2">{t('enrollment:colCompare')}</th>
+                  <th className="pb-2 pr-2">{t('enrollment:colMatch')}</th>
+                  <th className="pb-2 pr-2">{t('enrollment:colSimilarity')}</th>
+                  <th className="pb-2">{t('enrollment:colPipeline')}</th>
                 </tr>
               </thead>
               <tbody>
                 {mutation.data.verification.images.map((row, idx) => (
-                  <ResultRow key={`${row.filename}-${idx}`} row={row} />
+                  <ResultRow
+                    key={`${row.filename}-${idx}`}
+                    row={row}
+                    employeeId={mutation.data!.employee.id}
+                    defaultThreshold={matchThreshold}
+                  />
                 ))}
               </tbody>
             </table>

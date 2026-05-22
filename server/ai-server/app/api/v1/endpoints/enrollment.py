@@ -109,11 +109,14 @@ async def enroll_employee(
     return {'success': True, 'embeddings_used': len(embeddings), 'images_saved': saved}
 
 
-@router.post('/employees/{employee_id}/verify', summary='Kiểm tra ảnh vs pipeline Qdrant + vector đã đăng ký (read-only)')
+@router.post('/employees/{employee_id}/verify', summary='Kiểm tra ảnh vs ngưỡng pipeline (read-only)')
 async def verify_enrollment(employee_id: str, files: List[UploadFile] = File(...)) -> dict:
     if not files:
         raise HTTPException(400, 'Cần ít nhất một ảnh')
 
+    match_threshold = app_db.runtime_float(
+        'face_match_threshold', settings.face_match_threshold, 0.0, 1.0,
+    )
     enrolled = vector_db.get_enrolled_vector(employee_id)
     images_out: list[dict] = []
 
@@ -145,14 +148,24 @@ async def verify_enrollment(employee_id: str, files: List[UploadFile] = File(...
                 np.dot(np.array(emb, dtype=np.float32), np.array(enrolled, dtype=np.float32)),
             )
 
-        expected_rank: int | None = None
-        for idx, (iid, _sc) in enumerate(top5):
-            if iid == employee_id:
-                expected_rank = idx + 1
-                break
+        score_for_employee: float | None = sim_template
+        similarity_source: str | None = 'enrolled_template' if sim_template is not None else None
+        if score_for_employee is None:
+            for iid, sc in top5:
+                if iid == employee_id:
+                    score_for_employee = float(sc)
+                    similarity_source = 'qdrant_rank'
+                    break
+
+        is_employee_match = (
+            score_for_employee is not None and score_for_employee >= match_threshold
+        )
 
         top1_id = top5[0][0] if top5 else ''
-        top1_score = top5[0][1] if top5 else 0.0
+        top1_score = float(top5[0][1]) if top5 else 0.0
+        pipeline_identified_id: str | None = None
+        if top1_id and top1_score >= match_threshold:
+            pipeline_identified_id = top1_id
 
         images_out.append({
             'filename': name,
@@ -160,15 +173,24 @@ async def verify_enrollment(employee_id: str, files: List[UploadFile] = File(...
             'facesDetected': len(detected),
             'bestFaceQuality': float(best.quality),
             'bbox': best.bbox,
-            'qdrantTopMatch': {'identityId': top1_id, 'score': top1_score},
-            'qdrantTop5': [{'identityId': iid, 'score': sc} for iid, sc in top5],
-            'expectedEmployeeRank': expected_rank,
-            'expectedIsQdrantTop1': top1_id == employee_id,
-            'cosineToEnrolledTemplate': sim_template,
             'enrolledTemplatePresent': enrolled is not None,
+            'similarityScore': score_for_employee,
+            'similaritySource': similarity_source,
+            'isEmployeeMatch': is_employee_match,
+            'matchThreshold': match_threshold,
+            'pipelineIdentifiedId': pipeline_identified_id,
+            'pipelineBestMatch': (
+                {'identityId': top1_id, 'score': top1_score} if top5 else None
+            ),
+            'qdrantTop5': [{'identityId': iid, 'score': sc} for iid, sc in top5],
         })
 
-    return {'success': True, 'employeeId': employee_id, 'images': images_out}
+    return {
+        'success': True,
+        'employeeId': employee_id,
+        'matchThreshold': match_threshold,
+        'images': images_out,
+    }
 
 
 @router.delete('/employees/{employee_id}', summary='Remove employee enrollment (off-board face data)')

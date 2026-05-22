@@ -7,17 +7,20 @@ export interface VerifyImageRow {
   facesDetected?: number;
   bestFaceQuality?: number;
   bbox?: number[];
-  qdrantTopMatch?: { identityId: string; score: number };
-  qdrantTop5?: Array<{ identityId: string; score: number }>;
-  expectedEmployeeRank?: number | null;
-  expectedIsQdrantTop1?: boolean;
-  cosineToEnrolledTemplate?: number | null;
   enrolledTemplatePresent?: boolean;
+  similarityScore?: number | null;
+  similaritySource?: 'enrolled_template' | 'qdrant_rank' | null;
+  isEmployeeMatch?: boolean;
+  matchThreshold?: number;
+  pipelineIdentifiedId?: string | null;
+  pipelineBestMatch?: { identityId: string; score: number } | null;
+  qdrantTop5?: Array<{ identityId: string; score: number }>;
 }
 
 export interface VerificationPayload {
   success: boolean;
   employeeId: string;
+  matchThreshold: number;
   images: VerifyImageRow[];
 }
 
