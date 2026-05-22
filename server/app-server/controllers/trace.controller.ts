@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 
 import { asyncHandler } from '../utils/app-error.js';
+import { cameraNameByIds } from '../services/camera-labels.js';
 import { db } from '../services/db.js';
 
 export const journey = asyncHandler(async (req: Request, res: Response) => {
@@ -86,5 +87,11 @@ export const longStayAlerts = asyncHandler(async (req: Request, res: Response) =
     return duration > thresholdSeconds;
   });
 
-  res.json({ success: true, data: alerts });
+  const cameraNames = await cameraNameByIds(alerts.map((v) => v.cameraId));
+  const enriched = alerts.map((v) => ({
+    ...v,
+    cameraName: v.cameraId ? cameraNames.get(v.cameraId) ?? null : null,
+  }));
+
+  res.json({ success: true, data: enriched });
 });

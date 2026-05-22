@@ -4,6 +4,7 @@ export interface SubjectVisit {
   identityType: 'employee' | 'stranger' | 'unknown';
   identityId: string | null;
   cameraId: string | null;
+  cameraName?: string | null;
   enteredAt: string;
   exitedAt: string | null;
   snapshotPath: string | null;
