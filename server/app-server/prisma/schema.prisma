@@ -93,9 +93,33 @@ model Stranger {
   firstCamera  String?  @map("first_camera")
   isResolved   Boolean  @default(false) @map("is_resolved")
   note         String?
-  createdAt    DateTime @default(now()) @map("created_at")
+  snapshotPath     String?  @map("snapshot_path")
+  bodySnapshotPath String?  @map("body_snapshot_path")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  references StrangerReference[]
 
   @@map("strangers")
+}
+
+model StrangerReference {
+  id               String   @id @default(uuid())
+  strangerId       String   @map("stranger_id")
+  bodySnapshotPath String   @map("body_snapshot_path")
+  faceSnapshotPath String?  @map("face_snapshot_path")
+  qdrantFacePointId BigInt? @map("qdrant_face_point_id")
+  qdrantBodyPointId BigInt? @map("qdrant_body_point_id")
+  faceScore        Float?   @map("face_score")
+  bodyScore        Float?   @map("body_score")
+  avgScore         Float?   @map("avg_score")
+  isBaseline       Boolean  @default(false) @map("is_baseline")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  stranger Stranger @relation(fields: [strangerId], references: [id], onDelete: Cascade)
+
+  @@index([strangerId])
+  @@index([strangerId, isBaseline])
+  @@map("stranger_references")
 }
 
 model User {
