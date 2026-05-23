@@ -80,4 +80,6 @@ router.get('/strangers', traceController.strangers);
  */
 router.get('/alerts/long-stay', traceController.longStayAlerts);
 
+router.delete('/visits/:id', traceController.deleteVisit);
+
 export default router;

@@ -14,6 +14,7 @@ import employeesRoutes from './routes/employees.js';
 import camerasRoutes from './routes/cameras.js';
 import attendanceRoutes from './routes/attendance.js';
 import traceRoutes from './routes/trace.js';
+import liveRoutes from './routes/live.js';
 import reportsRoutes from './routes/reports.js';
 import settingsRoutes from './routes/settings.js';
 import analyticsRoutes from './routes/analytics.js';
@@ -73,6 +74,7 @@ export function createApp() {
   app.use('/api/cameras', camerasRoutes);
   app.use('/api/attendance', attendanceRoutes);
   app.use('/api/trace', traceRoutes);
+  app.use('/api/live', liveRoutes);
   app.use('/api/reports', reportsRoutes);
   app.use('/api/settings', settingsRoutes);
   app.use('/api/analytics', analyticsRoutes);
