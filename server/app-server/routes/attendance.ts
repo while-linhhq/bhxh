@@ -47,4 +47,6 @@ router.get('/', attendanceController.list);
  */
 router.get('/today', attendanceController.today);
 
+router.get('/:id/detail', attendanceController.detail);
+
 export default router;
