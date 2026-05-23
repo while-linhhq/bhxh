@@ -67,20 +67,6 @@ def _best_track_match(
     return best_id, best_iou, best_track_bbox, inter
 
 
-def _keypoints_to_json(kps: Any, sx: float, sy: float) -> list[list[float]] | None:
-    if kps is None:
-        return None
-    if hasattr(kps, 'tolist'):
-        arr = kps.tolist()
-    else:
-        arr = kps
-    out: list[list[float]] = []
-    for row in arr:
-        x, y, c = float(row[0]), float(row[1]), float(row[2]) if len(row) > 2 else 1.0
-        out.append([x * sx, y * sy, c])
-    return out
-
-
 def _scale_bbox(bbox: list[float], sx: float, sy: float) -> list[float]:
     return [bbox[0] * sx, bbox[1] * sy, bbox[2] * sx, bbox[3] * sy]
 
@@ -115,6 +101,7 @@ class DebugPreviewManager:
         faces: list[dict],
         tracked: list[Any],
         track_meta: dict[int, dict[str, str]] | None = None,
+        extra_persons: list[dict] | None = None,
     ) -> None:
         if frame is None or frame.size == 0 or not self.is_enabled(camera_id):
             return
@@ -151,16 +138,41 @@ class DebugPreviewManager:
 
         matched_track_ids: set[int] = set()
         out_persons: list[dict] = []
-        for p in persons:
+        all_persons = list(persons)
+        if extra_persons:
+            all_persons.extend(extra_persons)
+
+        for p in all_persons:
             bbox = p.get('bbox')
             if not bbox or len(bbox) < 4:
                 continue
             conf = float(p.get('conf', 0))
-            if conf < min_conf:
+            preset_tid = p.get('trackId')
+            if conf < min_conf and preset_tid is None:
                 continue
             bbox_inf = [float(bbox[0]), float(bbox[1]), float(bbox[2]), float(bbox[3])]
             bbox_scaled = _scale_bbox(bbox_inf, sx, sy)
-            track_id, iou_val, track_bbox_inf, inter_inf = _best_track_match(bbox_inf, tracked)
+            if preset_tid is not None:
+                track_id = int(preset_tid)
+                track_bbox_inf = None
+                iou_val = 0.0
+                for tp in tracked:
+                    if tp.local_track_id != track_id:
+                        continue
+                    tb = tp.bbox
+                    if tb and len(tb) >= 4:
+                        track_bbox_inf = [float(tb[0]), float(tb[1]), float(tb[2]), float(tb[3])]
+                        iou_val = _iou(bbox_inf, track_bbox_inf)
+                    break
+                inter_inf = (
+                    _intersection_xyxy(bbox_inf, track_bbox_inf)
+                    if track_bbox_inf is not None
+                    else None
+                )
+            else:
+                track_id, iou_val, track_bbox_inf, inter_inf = _best_track_match(
+                    bbox_inf, tracked,
+                )
             entry: dict = {
                 'bbox': bbox_scaled,
                 'conf': conf,
@@ -170,8 +182,6 @@ class DebugPreviewManager:
             if track_id is not None:
                 entry['trackId'] = track_id
                 matched_track_ids.add(track_id)
-                if track_bbox_inf is not None:
-                    entry['trackBbox'] = _scale_bbox(track_bbox_inf, sx, sy)
                 if inter_inf is not None:
                     entry['iouIntersection'] = _scale_bbox(inter_inf, sx, sy)
                 if track_meta:
@@ -182,32 +192,9 @@ class DebugPreviewManager:
                             entry['identityType'] = meta['identityType']
                         if meta.get('identityId'):
                             entry['identityId'] = meta['identityId']
-            kps = _keypoints_to_json(p.get('keypoints'), sx, sy)
-            if kps:
-                entry['keypoints'] = kps
+                        if meta.get('trackState'):
+                            entry['trackState'] = meta['trackState']
             out_persons.append(entry)
-
-        out_tracks: list[dict] = []
-        for tp in tracked:
-            tb = tp.bbox
-            if not tb or len(tb) < 4:
-                continue
-            tid = tp.local_track_id
-            bbox_inf = [float(tb[0]), float(tb[1]), float(tb[2]), float(tb[3])]
-            t_entry: dict = {
-                'trackId': tid,
-                'bbox': _scale_bbox(bbox_inf, sx, sy),
-                'conf': float(getattr(tp, 'confidence', 1.0)),
-                'orphan': tid not in matched_track_ids,
-            }
-            if track_meta:
-                meta = track_meta.get(tid)
-                if meta:
-                    if meta.get('globalId'):
-                        t_entry['globalId'] = meta.get('globalId', '')
-                    if meta.get('identityType'):
-                        t_entry['identityType'] = meta['identityType']
-            out_tracks.append(t_entry)
 
         out_faces: list[dict] = []
         for f in faces:
@@ -220,6 +207,8 @@ class DebugPreviewManager:
             }
             if f.get('quality') is not None:
                 face_entry['quality'] = float(f['quality'])
+            if f.get('trackId') is not None:
+                face_entry['trackId'] = int(f['trackId'])
             out_faces.append(face_entry)
 
         payload = {
@@ -230,7 +219,6 @@ class DebugPreviewManager:
             'imageBase64': base64.b64encode(buf.tobytes()).decode('ascii'),
             'iouMatchThreshold': round(iou_match_thresh, 4),
             'persons': out_persons,
-            'tracks': out_tracks,
             'faces': out_faces,
         }
 

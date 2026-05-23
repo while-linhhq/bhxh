@@ -5,6 +5,7 @@ Snapshots: bucket `snapshots` (TTL). Duplicate vào `face-training` (vĩnh viễ
 import asyncio
 import json
 import logging
+import time
 import uuid
 from datetime import datetime, date
 from typing import Optional
@@ -15,15 +16,44 @@ import numpy as np
 from app.storage import minio_client, redis_client, vector_db
 from app.storage.minio_layout import training_recognition_key
 from app.storage.postgres import acquire
+from app.utils.stranger_run_dump import save_stranger_run_artifacts
 
 logger = logging.getLogger(__name__)
 
 STRANGER_SNAPSHOT_CHANNEL = 'stranger_snapshot'
+PRESENCE_CHANNEL = 'presence_event'
 
 
 class TraceRecorder:
     def __init__(self) -> None:
         self._r = redis_client.get_sync_redis()
+
+    def _publish_presence(
+        self,
+        action: str,
+        *,
+        visit_id: str,
+        global_track_id: str,
+        camera_id: str,
+        identity_type: str,
+        identity_id: str | None = None,
+    ) -> None:
+        """Notify app-server → Socket.IO clients to refresh live presence."""
+        try:
+            self._r.publish(
+                PRESENCE_CHANNEL,
+                json.dumps({
+                    'action': action,
+                    'visit_id': visit_id,
+                    'global_track_id': global_track_id,
+                    'camera_id': camera_id,
+                    'identity_type': identity_type,
+                    'identity_id': identity_id or '',
+                    'timestamp': time.time(),
+                }),
+            )
+        except Exception as exc:
+            logger.warning('presence_event publish failed: %s', exc)
 
     # ------------------------------------------------------------------ #
     # Track enter / exit
@@ -82,6 +112,15 @@ class TraceRecorder:
                 self._save_snapshot(visit_id, global_track_id, identity_type, identity_id, camera_id, frame)
             )
 
+        self._publish_presence(
+            'enter',
+            visit_id=visit_id,
+            global_track_id=global_track_id,
+            camera_id=camera_id,
+            identity_type=identity_type,
+            identity_id=identity_id or None,
+        )
+
     async def on_exit(
         self,
         global_track_id: str,
@@ -105,8 +144,16 @@ class TraceRecorder:
 
         self._r.delete(f'active_visit:{global_track_id}:{camera_id}')
 
-        identity_type = self._r.hget(f'track:{global_track_id}', 'identity_type')
+        identity_type = self._r.hget(f'track:{global_track_id}', 'identity_type') or 'unknown'
         identity_id = self._r.hget(f'track:{global_track_id}', 'identity_id')
+        self._publish_presence(
+            'exit',
+            visit_id=visit_id,
+            global_track_id=global_track_id,
+            camera_id=camera_id,
+            identity_type=identity_type,
+            identity_id=identity_id,
+        )
         if identity_type == 'employee' and identity_id:
             await self._upsert_attendance(identity_id)
 
@@ -173,13 +220,30 @@ class TraceRecorder:
         camera_id: str,
         timestamp: float,
         *,
-        face_crop: Optional[np.ndarray] = None,
-        body_crop: Optional[np.ndarray] = None,
+        frame: Optional[np.ndarray] = None,
+        face_model_crop: Optional[np.ndarray] = None,
+        body_reid_crop: Optional[np.ndarray] = None,
+        body_face_det_crop: Optional[np.ndarray] = None,
         face_emb: Optional[list[float]] = None,
         body_emb: Optional[list[float]] = None,
     ) -> None:
         """Upload face/body crops, register Qdrant reference (max 4), notify app-server."""
-        if face_crop is None and body_crop is None:
+        minio_face = face_model_crop
+        minio_body = body_reid_crop
+        if frame is None and minio_face is None and minio_body is None:
+            return
+
+        save_stranger_run_artifacts(
+            stranger_id,
+            camera_id,
+            timestamp,
+            frame=frame,
+            body_reid_crop=body_reid_crop,
+            body_face_det_crop=body_face_det_crop,
+            face_model_crop=face_model_crop,
+        )
+
+        if minio_face is None and minio_body is None:
             return
 
         try:
@@ -194,8 +258,8 @@ class TraceRecorder:
             face_path: Optional[str] = None
             body_path: Optional[str] = None
 
-            if face_crop is not None:
-                ok, buf = cv2.imencode('.jpg', face_crop, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            if minio_face is not None:
+                ok, buf = cv2.imencode('.jpg', minio_face, [cv2.IMWRITE_JPEG_QUALITY, 90])
                 if ok:
                     face_path = f'{base}/face_{camera_id}_{ts}.jpg'
                     jpeg = buf.tobytes()
@@ -209,8 +273,8 @@ class TraceRecorder:
                     )
                     minio_client.put_object(ai_settings.minio_bucket_face_training, train_key, jpeg)
 
-            if body_crop is not None:
-                ok, buf = cv2.imencode('.jpg', body_crop, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            if minio_body is not None:
+                ok, buf = cv2.imencode('.jpg', minio_body, [cv2.IMWRITE_JPEG_QUALITY, 90])
                 if ok:
                     body_path = f'{base}/body_{camera_id}_{ts}.jpg'
                     jpeg = buf.tobytes()
@@ -219,11 +283,13 @@ class TraceRecorder:
             if not body_path and not face_path:
                 return
 
+            work_date = vector_db.work_date_from_timestamp(timestamp)
             ref_vectors = vector_db.register_stranger_reference(
                 stranger_id,
                 reference_id,
                 face_emb=face_emb,
                 body_emb=body_emb,
+                work_date=work_date,
             )
 
             loop = asyncio.get_event_loop()
@@ -232,6 +298,7 @@ class TraceRecorder:
                 json.dumps({
                     'stranger_id': stranger_id,
                     'reference_id': reference_id,
+                    'work_date': work_date,
                     'snapshot_path': face_path,
                     'body_snapshot_path': body_path or face_path,
                     'face_snapshot_path': face_path,
@@ -271,6 +338,14 @@ class TraceRecorder:
             )
         if identity_type == 'employee' and identity_id:
             await self._upsert_attendance(identity_id)
+        self._publish_presence(
+            'identity_updated',
+            visit_id='',
+            global_track_id=global_track_id,
+            camera_id='',
+            identity_type=identity_type,
+            identity_id=identity_id or None,
+        )
         logger.info(
             'Identity confirmed for track %s: %s/%s',
             global_track_id, identity_type, identity_id,

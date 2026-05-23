@@ -193,6 +193,104 @@ async def verify_enrollment(employee_id: str, files: List[UploadFile] = File(...
     }
 
 
+@router.post(
+    '/employees/{employee_id}/augment',
+    summary='Add camera-derived face embeddings to existing enrollment',
+)
+async def augment_employee_enrollment(
+    employee_id: str,
+    files: List[UploadFile] = File(...),
+) -> dict:
+    """Merge new face embeddings (e.g. stranger confirm) into the employee template."""
+    if not files:
+        raise HTTPException(400, 'Cần ít nhất một ảnh khuôn mặt')
+
+    existing_weight = app_db.runtime_float(
+        'enrollment_augment_existing_weight', settings.enrollment_augment_existing_weight, 0.0, 1.0,
+    )
+
+    new_embeddings: list[list[float]] = []
+    saved = 0
+
+    for file in files:
+        raw = await file.read()
+        safe_name = safe_upload_filename(file.filename or 'stranger_face.jpg')
+        frame = _decode_image(raw)
+        if frame is None:
+            continue
+
+        detected = face_recognition.detect_and_embed(frame)
+        if not detected:
+            continue
+
+        best = max(detected, key=lambda f: f.quality)
+
+        try:
+            import cv2
+
+            minio_client.put_object(
+                settings.minio_bucket_enrollment,
+                enrollment_original_key(employee_id, safe_name),
+                raw,
+                content_type=file.content_type or 'image/jpeg',
+            )
+            ok, buf = cv2.imencode('.jpg', best.crop, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            if ok:
+                data = buf.tobytes()
+                minio_client.put_object(
+                    settings.minio_bucket_enrollment,
+                    enrollment_processed_key(employee_id, safe_name),
+                    data,
+                )
+                minio_client.put_object(
+                    settings.minio_bucket_face_training,
+                    training_enrollment_audit_key(employee_id, safe_name),
+                    data,
+                )
+                saved += 1
+        except Exception as exc:
+            logger.warning('Augment save failed for %s: %s', employee_id, exc)
+
+        new_embeddings.append(best.embedding)
+
+    if not new_embeddings:
+        raise HTTPException(
+            422,
+            'Không nhận diện được khuôn mặt trong ảnh người lạ. Thử ảnh đối chiếu có mặt rõ hơn.',
+        )
+
+    new_mean = np.mean(np.array(new_embeddings, dtype=np.float32), axis=0)
+    new_mean /= np.linalg.norm(new_mean) + 1e-8
+
+    old = vector_db.get_enrolled_vector(employee_id)
+    if old is not None:
+        old_arr = np.array(old, dtype=np.float32)
+        merged = existing_weight * old_arr + (1.0 - existing_weight) * new_mean
+        merged /= np.linalg.norm(merged) + 1e-8
+        final = merged.tolist()
+        had_prior = True
+    else:
+        final = new_mean.tolist()
+        had_prior = False
+
+    vector_db.upsert(employee_id, final)
+
+    r = redis_client.get_sync_redis()
+    r.delete('employee_embeddings')
+
+    logger.info(
+        'Augmented employee %s: %d new faces, prior_template=%s weight=%.2f',
+        employee_id, len(new_embeddings), had_prior, existing_weight,
+    )
+    return {
+        'success': True,
+        'embeddings_added': len(new_embeddings),
+        'images_saved': saved,
+        'had_prior_template': had_prior,
+        'existing_weight': existing_weight,
+    }
+
+
 @router.delete('/employees/{employee_id}', summary='Remove employee enrollment (off-board face data)')
 async def remove_employee(employee_id: str) -> dict:
     vector_db.delete(employee_id)

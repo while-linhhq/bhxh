@@ -20,6 +20,7 @@ APP_SETTINGS_AI_KEYS = (
     'yolo_person_conf_threshold',
     'reid_timeout_seconds',
     'reid_similarity_threshold',
+    'interval_face',
     'face_det_threshold',
     'face_match_threshold',
     'face_confirm_threshold',
@@ -28,19 +29,22 @@ APP_SETTINGS_AI_KEYS = (
     'face_confirm_min_votes',
     'stranger_mark_min_votes',
     'stranger_dedup_threshold',
+    'stranger_dedup_body_threshold',
+    'stranger_face_weak_below',
     'camera_topology',
-    # ReID & skeleton
-    'combined_reid_threshold',
-    'skeleton_weight',
-    'handoff_skeleton_threshold',
+    # ReID
     'max_reid_persons',
-    'skeleton_conf_threshold',
     # ByteTrack
     'bytetrack_high_thresh',
     'bytetrack_low_thresh',
     'bytetrack_new_track_thresh',
     'bytetrack_buffer',
     'bytetrack_match_thresh',
+    # Local track state machine
+    'local_track_min_confirm_sec',
+    'local_track_max_convert_lost',
+    'local_track_max_lost_sec',
+    'local_track_max_tentative_sec',
 )
 
 _CACHE: dict[str, str] | None = None
@@ -90,6 +94,36 @@ def runtime_pipeline_fps() -> int:
     if (m.get('body_track_fps') or '').strip():
         return runtime_int('body_track_fps', default, 1, 120)
     return default
+
+
+def runtime_local_track() -> dict[str, float]:
+    """Local track state machine thresholds (TENTATIVE / CONFIRMED / LOST / REMOVED)."""
+    return {
+        'min_confirm_sec': runtime_float(
+            'local_track_min_confirm_sec',
+            settings.local_track_min_confirm_sec,
+            0.1,
+            120.0,
+        ),
+        'max_convert_lost': runtime_float(
+            'local_track_max_convert_lost',
+            settings.local_track_max_convert_lost,
+            0.1,
+            120.0,
+        ),
+        'max_lost_sec': runtime_float(
+            'local_track_max_lost_sec',
+            settings.local_track_max_lost_sec,
+            0.1,
+            600.0,
+        ),
+        'max_tentative_sec': runtime_float(
+            'local_track_max_tentative_sec',
+            settings.local_track_max_tentative_sec,
+            0.1,
+            120.0,
+        ),
+    }
 
 
 def runtime_bytetrack() -> dict:

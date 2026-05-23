@@ -11,16 +11,7 @@ Responsibilities
       camera consumes the token and inherits the identity without needing
       face re-recognition.
 
-2. Skeleton-augmented ReID for uniform workers:
-   - Vertical body-proportion features (torso/height, leg/height) are
-     camera-angle invariant and are combined with OSNet appearance
-     embeddings.
-   - Combined score = 0.4 * appearance_sim + 0.6 * skeleton_sim when
-     both are available; falls back to appearance-only otherwise.
-   - Combined threshold (0.50) is lower than appearance-only (0.75)
-     because body proportions are less discriminative than textures.
-
-3. Vote-based identity resolution (employee / stranger).
+2. Vote-based identity resolution (employee / stranger).
 4. Publish check-in / stranger events to Redis channels.
 """
 from __future__ import annotations
@@ -38,8 +29,6 @@ import numpy as np
 
 from app.core import app_settings_overrides as app_db
 from app.core.config import settings
-from app.pipeline import skeleton as skeleton_mod
-
 from app.pipeline.reid import cosine_similarity
 from app.storage import redis_client
 
@@ -57,7 +46,6 @@ class TrackEvent:
     bbox: list[float]
     timestamp: float
     appearance_vec: Optional[list[float]] = None
-    skeleton_vec: Optional[list[float]] = None
     face_embeddings: list[list[float]] = field(default_factory=list)
     frame: Optional[object] = None  # numpy array — avoid typing import cycle
 
@@ -113,15 +101,12 @@ class TrackManager:
         global_id = self._r.get(local_key)
 
         if global_id:
-            # Known track — refresh timestamps and skeleton
             updates: dict = {
                 'last_camera': event.camera_id,
                 'last_seen': event.timestamp,
             }
             if event.appearance_vec:
                 updates['appearance_vec'] = _vec_to_hex(event.appearance_vec)
-            if event.skeleton_vec:
-                updates['skeleton_vec'] = _vec_to_hex(event.skeleton_vec)
             self._r.hset(f'track:{global_id}', mapping=updates)
             self._r.expire(f'track:{global_id}', 3600)
             return global_id
@@ -143,24 +128,27 @@ class TrackManager:
                 'last_camera': event.camera_id,
                 'last_seen': event.timestamp,
             }
-            if event.skeleton_vec:
-                updates['skeleton_vec'] = _vec_to_hex(event.skeleton_vec)
+            lost_work_date = self._r.hget(f'track:{global_id}', 'work_date')
+            if lost_work_date:
+                updates['work_date'] = lost_work_date
             self._r.hset(f'track:{global_id}', mapping=updates)
             logger.info('Track re-linked: %s → %s', local_key, global_id)
         else:
             # Brand-new person
             global_id = f'trk_{uuid4().hex[:8]}'
             self._r.set(local_key, global_id, ex=3600)
+            from app.storage.vector_db import work_date_from_timestamp
+
             self._r.hset(f'track:{global_id}', mapping={
                 'status': 'active',
                 'identity_type': 'unknown',
                 'identity_id': '',
                 'identity_conf': '0',
                 'first_seen': event.timestamp,
+                'work_date': work_date_from_timestamp(event.timestamp),
                 'last_camera': event.camera_id,
                 'last_seen': event.timestamp,
                 'appearance_vec': _vec_to_hex(event.appearance_vec),
-                'skeleton_vec': _vec_to_hex(event.skeleton_vec),
             })
             self._r.expire(f'track:{global_id}', 3600)
             logger.debug('New track: %s', global_id)
@@ -168,7 +156,10 @@ class TrackManager:
         return global_id
 
     def _match_lost_track(self, event: TrackEvent) -> Optional[str]:
-        """Combined appearance + skeleton ReID against recently lost tracks."""
+        """OSNet appearance ReID against recently lost tracks."""
+        if not event.appearance_vec:
+            return None
+
         now = event.timestamp
         timeout = app_db.runtime_int(
             'reid_timeout_seconds', settings.reid_timeout_seconds, 1, 600,
@@ -181,38 +172,26 @@ class TrackManager:
         best_id: Optional[str] = None
         best_score = -1.0
 
+        from app.storage.vector_db import work_date_from_timestamp
+
+        event_work_date = work_date_from_timestamp(event.timestamp)
+
         for lost_id in lost_ids:
-            app_sim = 0.0
+            lost_day = self._r.hget(f'track:{lost_id}', 'work_date')
+            if lost_day and lost_day != event_work_date:
+                continue
+
             stored_app_hex = self._r.hget(f'track:{lost_id}', 'appearance_vec')
-            if stored_app_hex and event.appearance_vec:
-                try:
-                    stored_app = _hex_to_vec(stored_app_hex)
-                    app_sim = cosine_similarity(event.appearance_vec, stored_app)
-                except Exception:
-                    pass
+            if not stored_app_hex:
+                continue
+            try:
+                stored_app = _hex_to_vec(stored_app_hex)
+                app_sim = cosine_similarity(event.appearance_vec, stored_app)
+            except Exception:
+                continue
 
-            skel_sim = 0.0
-            stored_skel_hex = self._r.hget(f'track:{lost_id}', 'skeleton_vec')
-            if stored_skel_hex and event.skeleton_vec:
-                try:
-                    stored_skel = _hex_to_vec(stored_skel_hex)
-                    skel_sim = skeleton_mod.similarity(event.skeleton_vec, stored_skel)
-                except Exception:
-                    pass
-
-            if event.skeleton_vec and skel_sim > 0:
-                skel_w = app_db.runtime_float('skeleton_weight', settings.skeleton_weight, 0.0, 1.0)
-                combined = (1.0 - skel_w) * app_sim + skel_w * skel_sim
-                combined_thresh = app_db.runtime_float(
-                    'combined_reid_threshold', settings.combined_reid_threshold, 0.0, 1.0,
-                )
-                passes = combined >= combined_thresh
-            else:
-                combined = app_sim
-                passes = combined >= app_threshold
-
-            if passes and combined > best_score:
-                best_score = combined
+            if app_sim >= app_threshold and app_sim > best_score:
+                best_score = app_sim
                 best_id = lost_id
 
         return best_id
@@ -244,16 +223,6 @@ class TrackManager:
         if not adjacencies:
             return
 
-        # Include stored skeleton for disambiguation when multiple employees
-        # transit the same adjacent camera within the time window.
-        skel_hex = self._r.hget(f'track:{global_id}', 'skeleton_vec')
-        skel_vec: Optional[list[float]] = None
-        if skel_hex:
-            try:
-                skel_vec = _hex_to_vec(skel_hex)
-            except Exception:
-                pass
-
         for neighbor_cam, transit in adjacencies.items():
             max_transit = int(transit.get('max_transit_sec', 90))
             key = f'handoff:{neighbor_cam}:{global_id}'
@@ -262,7 +231,6 @@ class TrackManager:
                 'identity_id': employee_id,
                 'confidence': confidence,
                 'source_camera': source_cam,
-                'skeleton_vec': skel_vec,
             }))
 
         logger.debug(
@@ -273,9 +241,7 @@ class TrackManager:
     def _consume_handoff(self, event: TrackEvent) -> Optional[str]:
         """Claim a handoff token for camera_id, returning the global_id.
 
-        When multiple tokens exist (several employees passed through the
-        adjacent camera within the window), skeleton similarity is used to
-        pick the best match.  Falls back to highest-confidence token.
+        When multiple tokens exist, pick the highest-confidence token.
         """
         keys = list(self._r.scan_iter(f'handoff:{event.camera_id}:*'))
         if not keys:
@@ -295,27 +261,7 @@ class TrackManager:
         if not candidates:
             return None
 
-        chosen: dict
-        if len(candidates) == 1:
-            chosen = candidates[0]
-        elif event.skeleton_vec:
-            best_sim = -1.0
-            best_cand = None
-            for cand in candidates:
-                stored = cand.get('skeleton_vec')
-                if stored:
-                    sim = skeleton_mod.similarity(event.skeleton_vec, stored)
-                    if sim > best_sim:
-                        best_sim = sim
-                        best_cand = cand
-            handoff_thresh = app_db.runtime_float(
-                'handoff_skeleton_threshold', settings.handoff_skeleton_threshold, 0.0, 1.0,
-            )
-            chosen = best_cand if (best_cand and best_sim >= handoff_thresh) else max(
-                candidates, key=lambda c: c.get('confidence', 0),
-            )
-        else:
-            chosen = max(candidates, key=lambda c: c.get('confidence', 0))
+        chosen = max(candidates, key=lambda c: c.get('confidence', 0))
 
         # Consume the token (prevents double-assignment)
         self._r.delete(chosen['_key'])
@@ -369,8 +315,8 @@ class TrackManager:
         threshold = app_db.runtime_float(
             'face_match_threshold', settings.face_match_threshold, 0.0, 1.0,
         )
-        # Tiered confirmation thresholds — confirm sooner when confidence is higher.
-        # instant (1 vote) → fast (2 votes) → normal (3+ votes)
+        # Tiered confirmation — high confidence can confirm with fewer votes.
+        # instant (1) / fast (2) / normal (face_confirm_min_votes + face_confirm_threshold)
         instant_threshold = app_db.runtime_float(
             'face_instant_threshold', settings.face_instant_threshold, 0.0, 1.0,
         )
@@ -379,6 +325,9 @@ class TrackManager:
         )
         confirm_threshold = app_db.runtime_float(
             'face_confirm_threshold', settings.face_confirm_threshold, 0.0, 1.0,
+        )
+        confirm_min_votes = app_db.runtime_int(
+            'face_confirm_min_votes', settings.face_confirm_min_votes, 1, 50,
         )
 
         candidates = [v for v in votes if v['score'] >= threshold and v['identity_id']]
@@ -397,7 +346,7 @@ class TrackManager:
         should_confirm = (
             (count >= 1 and avg_score >= instant_threshold) or
             (count >= 2 and avg_score >= fast_threshold) or
-            (count >= 3 and avg_score >= confirm_threshold)
+            (count >= confirm_min_votes and avg_score >= confirm_threshold)
         )
         if should_confirm:
             self._assign_employee(global_id, winner_id, avg_score)
@@ -435,6 +384,15 @@ class TrackManager:
         dedup_threshold = app_db.runtime_float(
             'stranger_dedup_threshold', settings.stranger_dedup_threshold, 0.0, 1.0,
         )
+        face_weak_below = app_db.runtime_float(
+            'stranger_face_weak_below', settings.stranger_face_weak_below, 0.0, 1.0,
+        )
+        body_threshold = app_db.runtime_float(
+            'stranger_dedup_body_threshold',
+            settings.stranger_dedup_body_threshold,
+            0.0,
+            1.0,
+        )
 
         face_emb_hex = self._r.hget(f'track:{global_id}', 'last_face_emb')
         face_emb: list[float] | None = _hex_to_vec(face_emb_hex) if face_emb_hex else None
@@ -443,7 +401,18 @@ class TrackManager:
         body_emb: list[float] | None = _hex_to_vec(body_emb_hex) if body_emb_hex else None
 
         stranger_id: str | None = None
-        match = vector_db.resolve_stranger_dedup(face_emb, body_emb, dedup_threshold)
+        first_seen_raw = self._r.hget(f'track:{global_id}', 'first_seen')
+        track_ts = float(first_seen_raw) if first_seen_raw else time.time()
+        work_day = vector_db.work_date_from_timestamp(track_ts)
+
+        match = vector_db.resolve_stranger_dedup(
+            face_emb,
+            body_emb,
+            dedup_threshold,
+            work_date=work_day,
+            face_weak_below=face_weak_below,
+            body_threshold=body_threshold,
+        )
         if match:
             stranger_id, avg_sim = match
             logger.info(
@@ -459,7 +428,8 @@ class TrackManager:
         if not stranger_id:
             stranger_id = str(uuid.uuid4())
 
-        # Qdrant reference vectors are registered in save_stranger_snapshots (paired + prune).
+        # Baseline + gallery refs are registered in save_stranger_snapshots (with images).
+        # Pre-registering here consumed the per-day baseline slot without a DB row.
 
         self._r.hset(f'track:{global_id}', mapping={
             'identity_type': 'stranger',

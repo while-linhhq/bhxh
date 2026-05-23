@@ -49,9 +49,8 @@ class Settings(BaseSettings):
     # Inference — INFERENCE_MAX_WIDTH=0 keeps full RTSP resolution for AI (higher RAM use).
     inference_max_width: int = 0
 
-    # YOLO26 dual-model: detect (primary boxes/ByteTrack) + pose (skeleton Re-ID only).
+    # YOLO26 person detection (ByteTrack + OSNet body crops).
     yolo_weights_detect: str = 'yolo26n.pt'
-    yolo_weights_pose: str = 'yolo26n-pose.pt'
     yolo_inference_imgsz: int = 640
 
     # Dashboard camera stats publish interval (seconds) — SSE ~1 event per interval
@@ -72,6 +71,8 @@ class Settings(BaseSettings):
     reid_timeout_seconds: int = 30
     reid_similarity_threshold: float = 0.75
     # InsightFace RetinaFace det_thresh — min detection score for a face box.
+    # Pipeline frames between face recognition attempts per CONFIRMED track (body crop).
+    interval_face: int = 5
     face_det_threshold: float = 0.5
     face_match_threshold: float = 0.65
     face_confirm_threshold: float = 0.72    # ≥3 votes needed at this avg score
@@ -80,17 +81,19 @@ class Settings(BaseSettings):
     face_confirm_min_votes: int = 3
     # After this many face votes with no employee above face_match_threshold → Redis stranger_alert.
     stranger_mark_min_votes: int = 3
-    # Stranger dedup: mean(ArcFace sim, OSNet body-crop sim) must be ≥ this to reuse stranger_id.
+    # Stranger dedup: avg(face, body) must be ≥ this when face is not weak.
     stranger_dedup_threshold: float = 0.55
+    # When face sim < stranger_face_weak_below, body sim must be ≥ this to reuse stranger_id.
+    stranger_dedup_body_threshold: float = 0.55
+    # Face sim below this → dedup uses body_threshold instead of avg(face, body).
+    stranger_face_weak_below: float = 0.40
     enrollment_min_images: int = 5
     enrollment_min_embeddings: int = 3
+    # Weight of existing Qdrant template when merging stranger/camera augment (rest = new samples).
+    enrollment_augment_existing_weight: float = 0.55
 
-    # ReID & skeleton (runtime-tunable via app_settings)
-    combined_reid_threshold: float = 0.50
-    skeleton_weight: float = 0.60
-    handoff_skeleton_threshold: float = 0.45
+    # ReID (runtime-tunable via app_settings)
     max_reid_persons: int = 3
-    skeleton_conf_threshold: float = 0.30
 
     # ByteTrack (applies on camera restart)
     bytetrack_high_thresh: float = 0.25
@@ -98,6 +101,12 @@ class Settings(BaseSettings):
     bytetrack_new_track_thresh: float = 0.25
     bytetrack_buffer: int = 30
     bytetrack_match_thresh: float = 0.80
+
+    # Local track state machine (runtime-tunable via app_settings, ai_cache)
+    local_track_min_confirm_sec: float = 1.0
+    local_track_max_convert_lost: float = 2.0
+    local_track_max_lost_sec: float = 4.0
+    local_track_max_tentative_sec: float = 2.0
 
 
 settings = Settings()

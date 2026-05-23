@@ -1,6 +1,7 @@
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timezone, timedelta
 from typing import Any, Optional
 
 import numpy as np
@@ -69,6 +70,19 @@ def init_stranger_collection() -> None:
 
 MAX_STRANGER_REFERENCES = 4
 
+# Vietnam local calendar day for stranger dedup (clothing/embedding drift across days).
+_VIETNAM_TZ = timezone(timedelta(hours=7))
+
+
+def work_date_from_timestamp(ts: Optional[float] = None) -> str:
+    """YYYY-MM-DD in Vietnam timezone — used to scope Qdrant stranger compare to one day."""
+    when = datetime.fromtimestamp(ts if ts is not None else datetime.now(tz=_VIETNAM_TZ).timestamp(), tz=_VIETNAM_TZ)
+    return when.strftime('%Y-%m-%d')
+
+
+def _work_date_filter(work_date: str) -> list[FieldCondition]:
+    return [FieldCondition(key='work_date', match=MatchValue(value=work_date))]
+
 
 @dataclass
 class StrangerReferenceVectors:
@@ -100,16 +114,20 @@ def _scroll_stranger_refs(
     client: QdrantClient,
     collection: str,
     stranger_id: str,
+    work_date: str,
     *,
     with_vectors: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """Group points by reference_id for a stranger."""
+    """Group points by reference_id for a stranger on a single calendar day."""
     grouped: dict[str, dict[str, Any]] = {}
     try:
         res = client.scroll(
             collection_name=collection,
             scroll_filter=Filter(
-                must=[FieldCondition(key='stranger_id', match=MatchValue(value=stranger_id))],
+                must=[
+                    FieldCondition(key='stranger_id', match=MatchValue(value=stranger_id)),
+                    *_work_date_filter(work_date),
+                ],
             ),
             limit=256,
             with_payload=True,
@@ -160,13 +178,16 @@ def _merge_ref_groups(face_g: dict, body_g: dict) -> dict[str, dict[str, Any]]:
     return merged
 
 
-def _get_baseline_vectors(stranger_id: str) -> tuple[Optional[list[float]], Optional[list[float]]]:
+def _get_baseline_vectors(
+    stranger_id: str,
+    work_date: str,
+) -> tuple[Optional[list[float]], Optional[list[float]]]:
     client = get_qdrant()
     face_g = _scroll_stranger_refs(
-        client, STRANGER_FACE_COLLECTION, stranger_id, with_vectors=True,
+        client, STRANGER_FACE_COLLECTION, stranger_id, work_date, with_vectors=True,
     )
     body_g = _scroll_stranger_refs(
-        client, STRANGER_BODY_COLLECTION, stranger_id, with_vectors=True,
+        client, STRANGER_BODY_COLLECTION, stranger_id, work_date, with_vectors=True,
     )
     merged = _merge_ref_groups(face_g, body_g)
     for entry in merged.values():
@@ -188,11 +209,15 @@ def _delete_reference_points(client: QdrantClient, ref: dict[str, Any]) -> None:
                 logger.warning('delete point %s in %s failed: %s', pid, collection, exc)
 
 
-def prune_stranger_references(stranger_id: str, max_refs: int = MAX_STRANGER_REFERENCES) -> list[str]:
-    """Drop non-baseline reference with lowest avg_score when over max_refs."""
+def prune_stranger_references(
+    stranger_id: str,
+    work_date: str,
+    max_refs: int = MAX_STRANGER_REFERENCES,
+) -> list[str]:
+    """Drop non-baseline reference with lowest avg_score when over max_refs (same day only)."""
     client = get_qdrant()
-    face_g = _scroll_stranger_refs(client, STRANGER_FACE_COLLECTION, stranger_id)
-    body_g = _scroll_stranger_refs(client, STRANGER_BODY_COLLECTION, stranger_id)
+    face_g = _scroll_stranger_refs(client, STRANGER_FACE_COLLECTION, stranger_id, work_date)
+    body_g = _scroll_stranger_refs(client, STRANGER_BODY_COLLECTION, stranger_id, work_date)
     merged = _merge_ref_groups(face_g, body_g)
     if len(merged) <= max_refs:
         return []
@@ -220,10 +245,12 @@ def register_stranger_reference(
     *,
     face_emb: Optional[list[float]] = None,
     body_emb: Optional[list[float]] = None,
+    work_date: Optional[str] = None,
 ) -> StrangerReferenceVectors:
     """Upsert paired face/body Qdrant points; prune to max_refs by lowest avg_score vs baseline."""
     client = get_qdrant()
-    baseline_face, baseline_body = _get_baseline_vectors(stranger_id)
+    day = work_date or work_date_from_timestamp()
+    baseline_face, baseline_body = _get_baseline_vectors(stranger_id, day)
     is_baseline = baseline_face is None and baseline_body is None
 
     face_score: Optional[float] = None
@@ -243,6 +270,7 @@ def register_stranger_reference(
     payload_base = {
         'stranger_id': stranger_id,
         'reference_id': reference_id,
+        'work_date': day,
         'is_baseline': is_baseline,
         'face_score': face_score,
         'body_score': body_score,
@@ -274,7 +302,7 @@ def register_stranger_reference(
             ],
         )
 
-    removed = prune_stranger_references(stranger_id)
+    removed = prune_stranger_references(stranger_id, day)
     if removed:
         logger.info('Stranger %s pruned references: %s', stranger_id, removed)
 
@@ -289,6 +317,30 @@ def register_stranger_reference(
         avg_score=avg_score,
         pruned_reference_ids=removed,
     )
+
+
+def delete_stranger_vectors(stranger_id: str) -> int:
+    """Remove all face/body Qdrant points for a stranger (after confirm / delete)."""
+    client = get_qdrant()
+    removed = 0
+    for collection in (STRANGER_FACE_COLLECTION, STRANGER_BODY_COLLECTION):
+        try:
+            res = client.scroll(
+                collection_name=collection,
+                scroll_filter=Filter(
+                    must=[FieldCondition(key='stranger_id', match=MatchValue(value=stranger_id))],
+                ),
+                limit=256,
+                with_payload=False,
+                with_vectors=False,
+            )
+            ids = [int(p.id) for p in res[0]]
+            if ids:
+                client.delete(collection_name=collection, points_selector=ids)
+                removed += len(ids)
+        except Exception as exc:
+            logger.warning('delete_stranger_vectors %s in %s failed: %s', stranger_id, collection, exc)
+    return removed
 
 
 def delete_stranger_reference_points(reference_id: str) -> None:
@@ -316,12 +368,14 @@ def _search_stranger_collection(
     collection: str,
     vector: list[float],
     top_k: int,
+    work_date: str,
 ) -> list[tuple[str, float]]:
     client = get_qdrant()
     try:
         res = client.query_points(
             collection_name=collection,
             query=vector,
+            query_filter=Filter(must=_work_date_filter(work_date)),
             limit=top_k,
             with_payload=True,
         )
@@ -336,59 +390,105 @@ def _search_stranger_collection(
         return []
 
 
-def search_stranger(vector: list[float]) -> Optional[tuple[str, float]]:
-    """Best face match in stranger_faces."""
-    hits = _search_stranger_collection(STRANGER_FACE_COLLECTION, vector, 1)
+def search_stranger(vector: list[float], work_date: Optional[str] = None) -> Optional[tuple[str, float]]:
+    """Best face match in stranger_faces for the given calendar day."""
+    day = work_date or work_date_from_timestamp()
+    hits = _search_stranger_collection(STRANGER_FACE_COLLECTION, vector, 1, day)
     return hits[0] if hits else None
 
 
-def search_stranger_body(vector: list[float]) -> Optional[tuple[str, float]]:
-    """Best body (OSNet) match in stranger_bodies."""
-    hits = _search_stranger_collection(STRANGER_BODY_COLLECTION, vector, 1)
+def search_stranger_body(vector: list[float], work_date: Optional[str] = None) -> Optional[tuple[str, float]]:
+    """Best body (OSNet) match in stranger_bodies for the given calendar day."""
+    day = work_date or work_date_from_timestamp()
+    hits = _search_stranger_collection(STRANGER_BODY_COLLECTION, vector, 1, day)
     return hits[0] if hits else None
+
+
+def _stranger_dedup_candidate_scores(
+    face_emb: Optional[list[float]],
+    body_emb: Optional[list[float]],
+    top_k: int,
+    work_date: str,
+) -> dict[str, dict[str, float]]:
+    """Union of top-k face/body hits → per-stranger modality scores (same work_date only)."""
+    scores: dict[str, dict[str, float]] = {}
+    if face_emb:
+        for sid, sc in _search_stranger_collection(STRANGER_FACE_COLLECTION, face_emb, top_k, work_date):
+            scores.setdefault(sid, {})['face'] = max(scores.get(sid, {}).get('face', 0.0), sc)
+    if body_emb:
+        for sid, sc in _search_stranger_collection(STRANGER_BODY_COLLECTION, body_emb, top_k, work_date):
+            scores.setdefault(sid, {})['body'] = max(scores.get(sid, {}).get('body', 0.0), sc)
+    return scores
+
+
+def _stranger_dedup_candidate_qualifies(
+    parts: dict[str, float],
+    *,
+    face_weak_below: float,
+    dedup_threshold: float,
+    body_threshold: float,
+) -> tuple[bool, float]:
+    """Return (matches, ranking_score) for one stranger dedup candidate."""
+    face_sim = parts.get('face')
+    body_sim = parts.get('body')
+    if face_sim is not None and body_sim is not None:
+        if face_sim < face_weak_below:
+            return body_sim >= body_threshold, body_sim
+        avg = (face_sim + body_sim) / 2.0
+        return avg >= dedup_threshold, avg
+    if body_sim is not None:
+        return body_sim >= body_threshold, body_sim
+    if face_sim is not None:
+        return face_sim >= dedup_threshold, face_sim
+    return False, 0.0
 
 
 def resolve_stranger_dedup(
     face_emb: Optional[list[float]],
     body_emb: Optional[list[float]],
     threshold: float,
-    top_k: int = 5,
+    top_k: int = 10,
+    *,
+    face_weak_below: float = 0.40,  # overridden via app_settings stranger_face_weak_below
+    body_threshold: float = 0.55,  # overridden via app_settings stranger_dedup_body_threshold
+    work_date: Optional[str] = None,
 ) -> Optional[tuple[str, float]]:
-    """Reuse stranger_id when mean(face_sim, body_sim) ≥ threshold for the same candidate.
+    """Reuse stranger_id when the best union candidate passes modality rules.
 
-    Requires both embeddings when both are provided: only strangers appearing in the
-    top-k of *both* collections are considered. Falls back to a single modality if
-    the other is missing.
+    Uses top-k from face and body collections (union, not intersection).
+
+    When both modalities exist:
+    - face_sim < face_weak_below → match iff body_sim ≥ body_threshold
+    - else → match iff (face_sim + body_sim) / 2 ≥ threshold (stranger_dedup_threshold)
+
+    Single modality: body uses body_threshold; face uses threshold.
+
+    Only vectors with matching ``work_date`` (YYYY-MM-DD, Vietnam TZ) are considered.
     """
-    face_best: dict[str, float] = {}
-    if face_emb:
-        for sid, sc in _search_stranger_collection(STRANGER_FACE_COLLECTION, face_emb, top_k):
-            face_best[sid] = max(face_best.get(sid, 0.0), sc)
-
-    body_best: dict[str, float] = {}
-    if body_emb:
-        for sid, sc in _search_stranger_collection(STRANGER_BODY_COLLECTION, body_emb, top_k):
-            body_best[sid] = max(body_best.get(sid, 0.0), sc)
-
-    if face_emb and body_emb:
-        shared = set(face_best) & set(body_best)
-        if not shared:
-            return None
-        best_id = max(shared, key=lambda sid: (face_best[sid] + body_best[sid]) / 2)
-        avg = (face_best[best_id] + body_best[best_id]) / 2
-        if avg >= threshold:
-            return best_id, avg
+    if not face_emb and not body_emb:
         return None
 
-    if face_emb and face_best:
-        sid = max(face_best, key=face_best.get)
-        if face_best[sid] >= threshold:
-            return sid, face_best[sid]
-    if body_emb and body_best:
-        sid = max(body_best, key=body_best.get)
-        if body_best[sid] >= threshold:
-            return sid, body_best[sid]
-    return None
+    day = work_date or work_date_from_timestamp()
+    candidates = _stranger_dedup_candidate_scores(face_emb, body_emb, top_k, day)
+    if not candidates:
+        return None
+
+    best_id: Optional[str] = None
+    best_score = -1.0
+    for sid, parts in candidates.items():
+        matches, score = _stranger_dedup_candidate_qualifies(
+            parts,
+            face_weak_below=face_weak_below,
+            dedup_threshold=threshold,
+            body_threshold=body_threshold,
+        )
+        if matches and score > best_score:
+            best_score = score
+            best_id = sid
+
+    if best_id is None:
+        return None
+    return best_id, best_score
 
 
 def upsert_stranger(stranger_id: str, vector: list[float]) -> None:
