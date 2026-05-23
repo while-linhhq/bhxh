@@ -29,7 +29,6 @@ export interface AdminSettingRow {
     | 'face'
     | 'stranger'
     | 'reid'
-    | 'pose'
     | 'tracking';
   section: string;
   envVar: string;
@@ -37,6 +36,7 @@ export interface AdminSettingRow {
     | 'string'
     | 'int'
     | 'float01'
+    | 'floatSec'
     | 'url'
     | 'duration'
     | 'cors'

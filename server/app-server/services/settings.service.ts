@@ -40,6 +40,8 @@ function effectiveAsString(key: SettingKey): string {
       return String(s.reidTimeoutSeconds);
     case 'reid_similarity_threshold':
       return String(s.reidSimilarityThreshold);
+    case 'interval_face':
+      return String(s.intervalFace);
     case 'face_det_threshold':
       return String(s.faceDetThreshold);
     case 'face_match_threshold':
@@ -50,16 +52,8 @@ function effectiveAsString(key: SettingKey): string {
       return String(s.faceConfirmMinVotes);
     case 'stranger_mark_min_votes':
       return String(s.strangerMarkMinVotes);
-    case 'combined_reid_threshold':
-      return String(s.combinedReidThreshold);
-    case 'skeleton_weight':
-      return String(s.skeletonWeight);
-    case 'handoff_skeleton_threshold':
-      return String(s.handoffSkeletonThreshold);
     case 'max_reid_persons':
       return String(s.maxReidPersons);
-    case 'skeleton_conf_threshold':
-      return String(s.skeletonConfThreshold);
     case 'bytetrack_high_thresh':
       return String(s.bytetrackHighThresh);
     case 'bytetrack_low_thresh':
@@ -70,12 +64,24 @@ function effectiveAsString(key: SettingKey): string {
       return String(s.bytetrackBuffer);
     case 'bytetrack_match_thresh':
       return String(s.bytetrackMatchThresh);
+    case 'local_track_min_confirm_sec':
+      return String(s.localTrackMinConfirmSec);
+    case 'local_track_max_convert_lost':
+      return String(s.localTrackMaxConvertLost);
+    case 'local_track_max_lost_sec':
+      return String(s.localTrackMaxLostSec);
+    case 'local_track_max_tentative_sec':
+      return String(s.localTrackMaxTentativeSec);
     case 'face_instant_threshold':
       return String(s.faceInstantThreshold);
     case 'face_fast_threshold':
       return String(s.faceFastThreshold);
     case 'stranger_dedup_threshold':
       return String(s.strangerDedupThreshold);
+    case 'stranger_dedup_body_threshold':
+      return String(s.strangerDedupBodyThreshold);
+    case 'stranger_face_weak_below':
+      return String(s.strangerFaceWeakBelow);
     default: {
       const _x: never = key;
       return _x;

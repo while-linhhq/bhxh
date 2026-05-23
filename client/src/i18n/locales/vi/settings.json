@@ -23,7 +23,6 @@
     "face": "Nhận diện khuôn mặt (vote)",
     "stranger": "Người lạ",
     "reid": "Re-ID — cùng một người (body)",
-    "pose": "Pose / skeleton",
     "tracking": "Theo dõi bbox (ByteTrack)"
   },
   "categoryDesc": {
@@ -35,9 +34,8 @@
     "enrollment": "Quy tắc tối thiểu khi upload ảnh đăng ký nhân viên.",
     "face": "Detect mặt (InsightFace) và vote so Qdrant để xác nhận nhân viên trên track.",
     "stranger": "Khi không khớp gallery sau đủ vote → ghi nhận người lạ.",
-    "reid": "Ghép lại track khi ByteTrack mất ID: OSNet appearance, skeleton, handoff camera.",
-    "pose": "Lọc keypoint YOLO pose trước khi tính vector skeleton.",
-    "tracking": "ByteTrack — giữ local track_id khi YOLO chớp tắt vài frame."
+    "reid": "Ghép lại track khi ByteTrack mất ID: OSNet appearance và handoff camera.",
+    "tracking": "ByteTrack + máy trạng thái track (TENTATIVE / CONFIRMED / LOST / REMOVED). Face và visit chỉ chạy ở CONFIRMED."
   },
   "sections": {
     "branding": "Branding",
@@ -48,13 +46,12 @@
     "buckets": "Bucket",
     "throughput": "Thông lượng",
     "rules": "Quy tắc",
+    "dedup": "Gộp người lạ (dedup)",
     "voting": "Vote & ngưỡng",
     "appearance": "Appearance (OSNet)",
     "performance": "Giới hạn GPU",
-    "combined": "Kết hợp body + pose",
-    "handoff": "Handoff camera",
-    "keypoints": "Keypoint pose",
-    "bytetrack": "ByteTrack"
+    "bytetrack": "ByteTrack",
+    "state_machine": "Máy trạng thái track"
   },
   "applyMode": {
     "immediate": "Áp dụng ngay trên app-server",
@@ -140,7 +137,7 @@
     "yolo_person_conf_threshold": {
       "label": "YOLO — ngưỡng confidence người",
       "hint": "Chỉ giữ bbox person (class 0) có conf ≥ ngưỡng.",
-      "detail": "Áp dụng model detect + pose, ByteTrack, OSNet/body crop và overlay debug preview. Cao hơn → ít box nhiễu, dễ mất người xa; thấp hơn → bắt xa hơn, dễ false positive."
+      "detail": "Áp dụng YOLO detect, ByteTrack, OSNet body crop và debug preview. Cao hơn → ít box nhiễu, dễ mất người xa; thấp hơn → bắt xa hơn, dễ false positive."
     },
     "num_inference_workers": {
       "label": "Số worker suy luận",
@@ -156,6 +153,11 @@
       "label": "Tối thiểu ảnh có mặt",
       "hint": "Sau detect InsightFace, cần ít nhất N embedding.",
       "detail": "Ảnh không detect được mặt bị bỏ qua. Mean embedding được upsert Qdrant."
+    },
+    "interval_face": {
+      "label": "Chu kỳ nhận diện khuôn mặt (số frame)",
+      "hint": "Số frame pipeline giữa hai lần chạy InsightFace trên mỗi track CONFIRMED khi còn body.",
+      "detail": "Track CONFIRMED chưa có danh tính: nhận diện mặt trên body crop sau đủ số frame pipeline kể từ lần trước. Lần đầu chạy ngay; 0 = mỗi frame pipeline. Mặc định 5 frame (~0,33s nếu pipeline 15 FPS)."
     },
     "face_det_threshold": {
       "label": "InsightFace — ngưỡng detect mặt",
@@ -174,8 +176,8 @@
     },
     "face_confirm_min_votes": {
       "label": "Số vote tối thiểu xác nhận employee",
-      "hint": "Số lần nhìn thấy mặt + match trước khi chốt danh tính.",
-      "detail": "Ví dụ 3 vote @ 15 FPS ≈ 0.2s nếu mỗi frame đều có mặt (thực tế phụ thuộc góc/liveness). Chốt một lần — track không vote lại."
+      "hint": "Số vote cho nhánh normal (kèm face_confirm_threshold).",
+      "detail": "Employee thắng khi số vote ≥ giá trị này VÀ điểm trung bình ≥ face_confirm_threshold. Nhanh hơn: 1 vote với face_instant_threshold, 2 vote với face_fast_threshold. Tần suất vote thực tế phụ thuộc interval_face và có nhìn thấy mặt. Chốt một lần — không vote lại."
     },
     "stranger_mark_min_votes": {
       "label": "Số vote để ghi nhận người lạ",
@@ -183,44 +185,34 @@
       "detail": "Phải ≥ face_confirm_min_votes. Sau khi mark stranger, visit subject_visits cập nhật identity_type=stranger và phát stranger_alert qua WebSocket."
     },
     "stranger_dedup_threshold": {
-      "label": "Ngưỡng gộp người lạ (mặt + body)",
-      "hint": "Trung bình cosine ArcFace và OSNet body ≥ ngưỡng → dùng lại cùng stranger_id.",
-      "detail": "Khi mark stranger, hệ thống so khớp embedding khuôn mặt (Qdrant stranger_faces) và body crop từ frame camera (stranger_bodies). Chỉ gộp khi cùng một stranger_id nằm top-k cả hai; điểm = (sim_mặt + sim_body) / 2. Thấp hơn face_match_threshold vì người lạ ít ảnh enroll."
+      "label": "Ngưỡng gộp người lạ (mặt ổn)",
+      "hint": "Khi sim_mặt ≥ stranger_face_weak_below: trung bình (mặt, body) phải ≥ ngưỡng này.",
+      "detail": "Chỉ áp dụng khi ứng viên có cả embedding mặt và body và sim_mặt ≥ stranger_face_weak_below. So khớp Qdrant cùng work_date VN."
+    },
+    "stranger_dedup_body_threshold": {
+      "label": "Ngưỡng gộp body (mặt yếu)",
+      "hint": "Khi sim_mặt < stranger_face_weak_below: sim_body phải ≥ ngưỡng này.",
+      "detail": "Dùng khi người quay lại khung hình — ArcFace thấp nhưng OSNet body ổn. Cũng dùng khi chỉ có embedding body."
+    },
+    "stranger_face_weak_below": {
+      "label": "Ngưỡng mặt yếu khi gộp",
+      "hint": "Sim khuôn mặt < giá trị này → dùng stranger_dedup_body_threshold thay vì trung bình mặt+body.",
+      "detail": "Mặc định 0.4. Chỉ phân nhánh khi ứng viên có cả embedding mặt và body."
     },
     "reid_timeout_seconds": {
       "label": "Cửa sổ Re-ID (giây)",
       "hint": "Thời gian track lost vẫn được so khớp embedding.",
-      "detail": "Sau khi ByteTrack mất local id, global track vào Redis lost_tracks. Track mới trong cửa sổ này có thể ghép lại cùng global_id qua OSNet/skeleton."
+      "detail": "Sau khi ByteTrack mất local id, global track vào Redis lost_tracks. Track mới trong cửa sổ này có thể ghép lại cùng global_id qua OSNet appearance."
     },
     "reid_similarity_threshold": {
       "label": "Ngưỡng Re-ID appearance",
       "hint": "Cosine OSNet khi chỉ dùng body embedding.",
-      "detail": "Áp dụng khi không có skeleton đủ tin cậy. Cao hơn = khó ghép lại, ít nhầm người; thấp hơn = bám track tốt hơn, dễ nhầm."
+      "detail": "Cosine OSNet khi ghép lost track. Cao hơn = khó ghép lại, ít nhầm người; thấp hơn = bám track tốt hơn, dễ nhầm."
     },
     "max_reid_persons": {
       "label": "Số người Re-ID tối đa / frame",
-      "hint": "Chỉ N bbox conf cao nhất được extract OSNet + skeleton.",
+      "hint": "Chỉ N bbox conf cao nhất được extract OSNet body.",
       "detail": "Đám đông: người conf thấp có track ByteTrack nhưng có thể thiếu appearance_vec frame đó."
-    },
-    "combined_reid_threshold": {
-      "label": "Ngưỡng Re-ID kết hợp",
-      "hint": "Score = (1-w)*appearance + w*skeleton.",
-      "detail": "Dùng khi cả OSNet và skeleton vector đều có. Thường thấp hơn reid_similarity_threshold vì skeleton ít discriminative hơn texture."
-    },
-    "skeleton_weight": {
-      "label": "Trọng số skeleton trong Re-ID",
-      "hint": "0 = chỉ appearance, 1 = chỉ skeleton.",
-      "detail": "Skeleton (tỷ lệ thân/chân) ổn định góc camera, hữu ích đồng phục; ít phân biệt cá nhân hơn OSNet."
-    },
-    "handoff_skeleton_threshold": {
-      "label": "Ngưỡng skeleton — handoff camera",
-      "hint": "Khi nhiều token handoff trên camera đích.",
-      "detail": "Employee đã xác nhận ở camera A ghi token Redis cho camera kề. Camera B consume token; skeleton chọn đúng người nếu nhiều token cùng lúc."
-    },
-    "skeleton_conf_threshold": {
-      "label": "Ngưỡng conf keypoint pose",
-      "hint": "Keypoint YOLO dưới ngưỡng bị loại.",
-      "detail": "Ảnh hưởng vector skeleton và overlay debug (cạnh pose vẽ khi conf ≥ ~0.3 trên FE). Góc xa / mờ → ít keypoint hợp lệ."
     },
     "bytetrack_high_thresh": {
       "label": "ByteTrack — high conf",
@@ -246,6 +238,26 @@
       "label": "ByteTrack — IoU match",
       "hint": "IoU tối thiểu ghép det ↔ track.",
       "detail": "Giống tinh thần IoU tracking dự án tàu: association theo vị trí bbox liên tiếp. Khác Re-ID embedding (dùng khi track đã mất hẳn)."
+    },
+    "local_track_min_confirm_sec": {
+      "label": "Máy trạng thái — xác nhận (giây)",
+      "hint": "Thời gian det liên tục trước TENTATIVE → CONFIRMED.",
+      "detail": "Ở TENTATIVE chỉ gán global_id — chưa vote mặt, chưa on_enter. Sau số giây này có det thì chạy pipeline đầy đủ."
+    },
+    "local_track_max_convert_lost": {
+      "label": "Máy trạng thái — CONFIRMED → LOST (giây)",
+      "hint": "Không có det trong CONFIRMED bấy lâu thì chuyển LOST.",
+      "detail": "Đếm lại từ đầu mỗi frame có det khớp. Đứng yên mà YOLO vẫn det thì vẫn CONFIRMED."
+    },
+    "local_track_max_lost_sec": {
+      "label": "Máy trạng thái — LOST → REMOVED (giây)",
+      "hint": "Thời gian ân hạn LOST không det trước khi thoát.",
+      "detail": "Có det trở lại → CONFIRMED (bỏ qua TENTATIVE). REMOVED: on_exit + on_track_lost."
+    },
+    "local_track_max_tentative_sec": {
+      "label": "Máy trạng thái — TENTATIVE → REMOVED (giây)",
+      "hint": "Tối đa ở TENTATIVE không có det.",
+      "detail": "Track ảo ngắn bị loại trước khi ghi visit / vote mặt."
     }
   },
   "envOnly": {
@@ -284,10 +296,6 @@
     "YOLO_WEIGHTS_DETECT": {
       "label": "YOLO detect — phát hiện người (pipeline chính)",
       "detail": "yolo26n.pt — bbox class person cho ByteTrack, face, OSNet. Tự tải Ultralytics hub nếu chưa có trong ai-server/. Luôn chạy trước mỗi frame."
-    },
-    "YOLO_WEIGHTS_POSE": {
-      "label": "YOLO pose — skeleton Re-ID",
-      "detail": "yolo26n-pose.pt — chỉ keypoints, ghép IoU lên bbox detect. Không thay detect. Pose lỗi → OSNet vẫn chạy, không skeleton."
     },
     "YOLO_INFERENCE_IMGSZ": {
       "label": "Kích thước infer YOLO",

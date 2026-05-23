@@ -29,7 +29,6 @@ export const ENV_ONLY_PARAMS: readonly EnvOnlyParam[] = [
   { envVar: 'INFERENCE_MAX_WIDTH', category: 'pipeline', server: 'ai-server' },
   { envVar: 'RTSP_FFMPEG_OPTIONS', category: 'pipeline', server: 'ai-server' },
   { envVar: 'RTSP_POST_CONNECT_FLUSH_FRAMES', category: 'pipeline', server: 'ai-server' },
-  { envVar: 'YOLO_WEIGHTS_POSE', category: 'detection', server: 'ai-server' },
   { envVar: 'YOLO_WEIGHTS_DETECT', category: 'detection', server: 'ai-server' },
   { envVar: 'YOLO_INFERENCE_IMGSZ', category: 'detection', server: 'ai-server' },
   { envVar: 'CAMERA_STATS_INTERVAL_SEC', category: 'debug', server: 'ai-server' },
@@ -53,7 +52,6 @@ export type SettingCategory =
   | 'face'
   | 'stranger'
   | 'reid'
-  | 'pose'
   | 'tracking';
 
 export const SETTING_CATEGORY_ORDER: readonly SettingCategory[] = [
@@ -66,7 +64,6 @@ export const SETTING_CATEGORY_ORDER: readonly SettingCategory[] = [
   'face',
   'stranger',
   'reid',
-  'pose',
   'tracking',
 ] as const;
 
@@ -74,6 +71,7 @@ export type SettingValueType =
   | 'string'
   | 'int'
   | 'float01'
+  | 'floatSec'
   | 'url'
   | 'duration'
   | 'cors'

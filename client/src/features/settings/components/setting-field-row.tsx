@@ -15,6 +15,8 @@ function inputPropsForType(valueType: AdminSettingRow['valueType']) {
       return { type: 'number', step: 1, min: 0 };
     case 'float01':
       return { type: 'number', step: 0.01, min: 0, max: 1 };
+    case 'floatSec':
+      return { type: 'number', step: 0.1, min: 0.1, max: 600 };
     default:
       return { type: 'text' as const };
   }

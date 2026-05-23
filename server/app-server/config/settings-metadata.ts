@@ -10,13 +10,13 @@ export type SettingCategory =
   | 'face'
   | 'stranger'
   | 'reid'
-  | 'pose'
   | 'tracking';
 
 export type SettingValueType =
   | 'string'
   | 'int'
   | 'float01'
+  | 'floatSec'
   | 'url'
   | 'duration'
   | 'cors'
@@ -51,7 +51,6 @@ export const SETTING_CATEGORY_ORDER: readonly SettingCategory[] = [
   'face',
   'stranger',
   'reid',
-  'pose',
   'tracking',
 ] as const;
 
@@ -177,6 +176,14 @@ export const SETTINGS_FIELD_META: readonly SettingFieldMeta[] = [
     applyMode: 'ai_cache',
   },
   {
+    key: 'interval_face',
+    category: 'face',
+    section: 'detection',
+    envVar: 'INTERVAL_FACE',
+    valueType: 'int',
+    applyMode: 'ai_cache',
+  },
+  {
     key: 'face_det_threshold',
     category: 'face',
     section: 'detection',
@@ -241,6 +248,22 @@ export const SETTINGS_FIELD_META: readonly SettingFieldMeta[] = [
     applyMode: 'ai_cache',
   },
   {
+    key: 'stranger_dedup_body_threshold',
+    category: 'stranger',
+    section: 'dedup',
+    envVar: 'STRANGER_DEDUP_BODY_THRESHOLD',
+    valueType: 'float01',
+    applyMode: 'ai_cache',
+  },
+  {
+    key: 'stranger_face_weak_below',
+    category: 'stranger',
+    section: 'dedup',
+    envVar: 'STRANGER_FACE_WEAK_BELOW',
+    valueType: 'float01',
+    applyMode: 'ai_cache',
+  },
+  {
     key: 'reid_timeout_seconds',
     category: 'reid',
     section: 'appearance',
@@ -262,38 +285,6 @@ export const SETTINGS_FIELD_META: readonly SettingFieldMeta[] = [
     section: 'performance',
     envVar: 'MAX_REID_PERSONS',
     valueType: 'int',
-    applyMode: 'ai_cache',
-  },
-  {
-    key: 'combined_reid_threshold',
-    category: 'reid',
-    section: 'combined',
-    envVar: 'COMBINED_REID_THRESHOLD',
-    valueType: 'float01',
-    applyMode: 'ai_cache',
-  },
-  {
-    key: 'skeleton_weight',
-    category: 'reid',
-    section: 'combined',
-    envVar: 'SKELETON_WEIGHT',
-    valueType: 'float01',
-    applyMode: 'ai_cache',
-  },
-  {
-    key: 'handoff_skeleton_threshold',
-    category: 'reid',
-    section: 'handoff',
-    envVar: 'HANDOFF_SKELETON_THRESHOLD',
-    valueType: 'float01',
-    applyMode: 'ai_cache',
-  },
-  {
-    key: 'skeleton_conf_threshold',
-    category: 'pose',
-    section: 'keypoints',
-    envVar: 'SKELETON_CONF_THRESHOLD',
-    valueType: 'float01',
     applyMode: 'ai_cache',
   },
   {
@@ -335,5 +326,37 @@ export const SETTINGS_FIELD_META: readonly SettingFieldMeta[] = [
     envVar: 'BYTETRACK_MATCH_THRESH',
     valueType: 'float01',
     applyMode: 'camera_restart',
+  },
+  {
+    key: 'local_track_min_confirm_sec',
+    category: 'tracking',
+    section: 'state_machine',
+    envVar: 'LOCAL_TRACK_MIN_CONFIRM_SEC',
+    valueType: 'floatSec',
+    applyMode: 'ai_cache',
+  },
+  {
+    key: 'local_track_max_convert_lost',
+    category: 'tracking',
+    section: 'state_machine',
+    envVar: 'LOCAL_TRACK_MAX_CONVERT_LOST',
+    valueType: 'floatSec',
+    applyMode: 'ai_cache',
+  },
+  {
+    key: 'local_track_max_lost_sec',
+    category: 'tracking',
+    section: 'state_machine',
+    envVar: 'LOCAL_TRACK_MAX_LOST_SEC',
+    valueType: 'floatSec',
+    applyMode: 'ai_cache',
+  },
+  {
+    key: 'local_track_max_tentative_sec',
+    category: 'tracking',
+    section: 'state_machine',
+    envVar: 'LOCAL_TRACK_MAX_TENTATIVE_SEC',
+    valueType: 'floatSec',
+    applyMode: 'ai_cache',
   },
 ];

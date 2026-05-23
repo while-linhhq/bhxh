@@ -23,7 +23,6 @@
     "face": "Face recognition (votes)",
     "stranger": "Strangers",
     "reid": "Re-ID — same person (body)",
-    "pose": "Pose / skeleton",
     "tracking": "BBox tracking (ByteTrack)"
   },
   "categoryDesc": {
@@ -35,9 +34,8 @@
     "enrollment": "Minimum rules when uploading employee face images.",
     "face": "Face votes against Qdrant to confirm an employee on a track (global_id).",
     "stranger": "When gallery match fails after enough votes → mark stranger.",
-    "reid": "Re-link tracks after ByteTrack ID loss: OSNet, skeleton, camera handoff.",
-    "pose": "Filter YOLO pose keypoints before building skeleton vectors.",
-    "tracking": "ByteTrack — keep local track_id when YOLO misses a few frames."
+    "reid": "Re-link tracks after ByteTrack ID loss: OSNet appearance and camera handoff.",
+    "tracking": "ByteTrack + track state machine (TENTATIVE / CONFIRMED / LOST / REMOVED). Face and visit only in CONFIRMED."
   },
   "sections": {
     "branding": "Branding",
@@ -48,13 +46,12 @@
     "buckets": "Buckets",
     "throughput": "Throughput",
     "rules": "Rules",
+    "dedup": "Stranger dedup",
     "voting": "Votes & thresholds",
     "appearance": "Appearance (OSNet)",
     "performance": "GPU limits",
-    "combined": "Body + pose combined",
-    "handoff": "Camera handoff",
-    "keypoints": "Pose keypoints",
-    "bytetrack": "ByteTrack"
+    "bytetrack": "ByteTrack",
+    "state_machine": "Track state machine"
   },
   "applyMode": {
     "immediate": "Applies immediately on app-server",
@@ -140,7 +137,7 @@
     "yolo_person_conf_threshold": {
       "label": "YOLO — min person confidence",
       "hint": "Keep person boxes (class 0) only when conf ≥ threshold.",
-      "detail": "Used for detect + pose models, ByteTrack, OSNet/body crops, and debug preview overlay. Higher = fewer noisy boxes, may miss distant people; lower = more detections, more false positives."
+      "detail": "Used for YOLO detect, ByteTrack, OSNet body crops, and debug preview. Higher = fewer noisy boxes, may miss distant people; lower = more detections, more false positives."
     },
     "num_inference_workers": {
       "label": "Inference worker count",
@@ -156,6 +153,11 @@
       "label": "Minimum faces detected",
       "hint": "After InsightFace detect, need at least N embeddings.",
       "detail": "Images without a face are skipped. Mean embedding is upserted to Qdrant."
+    },
+    "interval_face": {
+      "label": "Face recognition interval (frames)",
+      "hint": "Pipeline frames between InsightFace runs per confirmed track while body is visible.",
+      "detail": "Each CONFIRMED track with unknown identity runs face detection on its body crop after this many pipeline frames since the last attempt. First attempt is immediate; 0 = every pipeline frame (no throttle). Default 5 ≈ one vote every ~0.33s at 15 FPS."
     },
     "face_det_threshold": {
       "label": "InsightFace — face detection threshold",
@@ -174,8 +176,8 @@
     },
     "face_confirm_min_votes": {
       "label": "Minimum votes to confirm employee",
-      "hint": "Face match observations before locking identity.",
-      "detail": "e.g. 3 votes @ 15 FPS ≈ 0.2s if every frame has a face (depends on angle/liveness). Locked once — no further votes."
+      "hint": "Vote count for the normal tier (with face_confirm_threshold).",
+      "detail": "Employee wins when vote count ≥ this value AND average score ≥ face_confirm_threshold. Faster paths: 1 vote at face_instant_threshold, 2 votes at face_fast_threshold. Actual vote rate depends on interval_face and face visibility. Locked once — no further votes."
     },
     "stranger_mark_min_votes": {
       "label": "Votes to mark stranger",
@@ -183,44 +185,34 @@
       "detail": "Must be ≥ face_confirm_min_votes. Updates subject_visits to stranger and emits stranger_alert via WebSocket."
     },
     "stranger_dedup_threshold": {
-      "label": "Stranger merge threshold (face + body)",
-      "hint": "Reuse stranger_id when mean ArcFace + OSNet body cosine ≥ this value.",
-      "detail": "On mark stranger, matches ArcFace (stranger_faces) and OSNet body crop from the camera frame (stranger_bodies). Merge only when the same stranger_id ranks in top-k for both; score = (face_sim + body_sim) / 2. Typically lower than face_match_threshold."
+      "label": "Stranger dedup threshold (strong face)",
+      "hint": "When face_sim ≥ stranger_face_weak_below: avg(face, body) must be ≥ this.",
+      "detail": "Applies when the candidate has both face and body embeddings and face_sim is not weak. Same Vietnam work_date Qdrant search only."
+    },
+    "stranger_dedup_body_threshold": {
+      "label": "Stranger dedup body threshold (weak face)",
+      "hint": "When face_sim < stranger_face_weak_below: body_sim must be ≥ this.",
+      "detail": "Re-entry path when ArcFace is weak but OSNet body is stable. Also used when only a body embedding is available."
+    },
+    "stranger_face_weak_below": {
+      "label": "Weak face cutoff for dedup",
+      "hint": "Below this face_sim → use stranger_dedup_body_threshold instead of avg(face, body).",
+      "detail": "Default 0.4. Branches only when both face and body embeddings exist for the candidate."
     },
     "reid_timeout_seconds": {
       "label": "Re-ID window (seconds)",
       "hint": "How long lost tracks stay matchable.",
-      "detail": "After ByteTrack drops a local id, global track goes to Redis lost_tracks. New detections within this window can re-link via OSNet/skeleton."
+      "detail": "After ByteTrack drops a local id, global track goes to Redis lost_tracks. New detections within this window can re-link via OSNet appearance."
     },
     "reid_similarity_threshold": {
       "label": "Re-ID appearance threshold",
       "hint": "OSNet cosine when using body embedding only.",
-      "detail": "Used when skeleton is weak or missing. Higher = stricter re-link; lower = stickier tracks, more confusion risk."
+      "detail": "OSNet cosine similarity for lost-track re-link. Higher = stricter; lower = stickier tracks, more confusion risk."
     },
     "max_reid_persons": {
       "label": "Max Re-ID persons per frame",
-      "hint": "Only top-N boxes by confidence get OSNet + skeleton.",
+      "hint": "Only top-N boxes by confidence get OSNet body embedding.",
       "detail": "In crowds, lower-confidence people may have ByteTrack ids but miss appearance_vec that frame."
-    },
-    "combined_reid_threshold": {
-      "label": "Combined Re-ID threshold",
-      "hint": "Score = (1-w)*appearance + w*skeleton.",
-      "detail": "When both OSNet and skeleton vectors exist. Usually lower than appearance-only because skeleton is less discriminative."
-    },
-    "skeleton_weight": {
-      "label": "Skeleton weight in Re-ID",
-      "hint": "0 = appearance only, 1 = skeleton only.",
-      "detail": "Body proportions are camera-angle stable and help uniforms; less person-specific than OSNet texture."
-    },
-    "handoff_skeleton_threshold": {
-      "label": "Skeleton threshold — camera handoff",
-      "hint": "When multiple handoff tokens exist on target camera.",
-      "detail": "Confirmed employee on camera A writes Redis tokens for neighbors. Camera B consumes token; skeleton picks the right person if several tokens overlap."
-    },
-    "skeleton_conf_threshold": {
-      "label": "Pose keypoint confidence cutoff",
-      "hint": "YOLO keypoints below threshold are dropped.",
-      "detail": "Affects skeleton vector and debug overlay (edges drawn when conf ≥ ~0.3 on FE). Distant/blurry views → fewer valid keypoints."
     },
     "bytetrack_high_thresh": {
       "label": "ByteTrack — high confidence",
@@ -246,6 +238,26 @@
       "label": "ByteTrack — IoU match",
       "hint": "Minimum IoU to associate det ↔ track.",
       "detail": "Same spirit as IoU-only tracking (e.g. ship project): spatial association between consecutive frames. Re-ID embeddings apply after track is fully lost."
+    },
+    "local_track_min_confirm_sec": {
+      "label": "State machine — confirm (seconds)",
+      "hint": "Continuous detection time before TENTATIVE → CONFIRMED.",
+      "detail": "While TENTATIVE, only global_id is resolved — no face vote or visit on_enter. After this many seconds with detections, full pipeline runs."
+    },
+    "local_track_max_convert_lost": {
+      "label": "State machine — CONFIRMED → LOST (seconds)",
+      "hint": "No detection this long in CONFIRMED before LOST.",
+      "detail": "Countdown resets on every frame with a matching detection. Standing still with steady YOLO boxes stays CONFIRMED."
+    },
+    "local_track_max_lost_sec": {
+      "label": "State machine — LOST → REMOVED (seconds)",
+      "hint": "Grace period in LOST without detection before exit.",
+      "detail": "When detection returns, track jumps back to CONFIRMED (skips TENTATIVE). On REMOVED: on_exit + on_track_lost."
+    },
+    "local_track_max_tentative_sec": {
+      "label": "State machine — TENTATIVE → REMOVED (seconds)",
+      "hint": "Max time in TENTATIVE without detection.",
+      "detail": "Short-lived false tracks are dropped before visit/face side effects."
     }
   },
   "envOnly": {
@@ -284,10 +296,6 @@
     "YOLO_WEIGHTS_DETECT": {
       "label": "YOLO detect — primary person detection",
       "detail": "yolo26n.pt — person bboxes for ByteTrack, face, OSNet. Auto-downloads from Ultralytics hub if missing under ai-server/. Runs first every frame."
-    },
-    "YOLO_WEIGHTS_POSE": {
-      "label": "YOLO pose — skeleton Re-ID only",
-      "detail": "yolo26n-pose.pt — keypoints only, IoU-matched onto detect boxes. Does not replace detect. If pose fails, OSNet Re-ID still runs without skeleton."
     },
     "YOLO_INFERENCE_IMGSZ": {
       "label": "YOLO inference size",

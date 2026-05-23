@@ -25,24 +25,27 @@ export interface SettingsSnapshot {
   yoloPersonConfThreshold: number;
   reidTimeoutSeconds: number;
   reidSimilarityThreshold: number;
+  intervalFace: number;
   faceDetThreshold: number;
   faceMatchThreshold: number;
   faceConfirmThreshold: number;
   faceConfirmMinVotes: number;
   strangerMarkMinVotes: number;
-  combinedReidThreshold: number;
-  skeletonWeight: number;
-  handoffSkeletonThreshold: number;
   maxReidPersons: number;
-  skeletonConfThreshold: number;
   bytetrackHighThresh: number;
   bytetrackLowThresh: number;
   bytetrackNewTrackThresh: number;
   bytetrackBuffer: number;
   bytetrackMatchThresh: number;
+  localTrackMinConfirmSec: number;
+  localTrackMaxConvertLost: number;
+  localTrackMaxLostSec: number;
+  localTrackMaxTentativeSec: number;
   faceInstantThreshold: number;
   faceFastThreshold: number;
   strangerDedupThreshold: number;
+  strangerDedupBodyThreshold: number;
+  strangerFaceWeakBelow: number;
 }
 
 function defaultsFromEnv(): Omit<SettingsSnapshot, 'corsOrigins'> & { corsOriginRaw: string } {
@@ -65,24 +68,27 @@ function defaultsFromEnv(): Omit<SettingsSnapshot, 'corsOrigins'> & { corsOrigin
     yoloPersonConfThreshold: a.yoloPersonConfThreshold,
     reidTimeoutSeconds: a.reidTimeoutSeconds,
     reidSimilarityThreshold: a.reidSimilarityThreshold,
+    intervalFace: a.intervalFace,
     faceDetThreshold: a.faceDetThreshold,
     faceMatchThreshold: a.faceMatchThreshold,
     faceConfirmThreshold: a.faceConfirmThreshold,
     faceConfirmMinVotes: a.faceConfirmMinVotes,
     strangerMarkMinVotes: a.strangerMarkMinVotes,
-    combinedReidThreshold: a.combinedReidThreshold,
-    skeletonWeight: a.skeletonWeight,
-    handoffSkeletonThreshold: a.handoffSkeletonThreshold,
     maxReidPersons: a.maxReidPersons,
-    skeletonConfThreshold: a.skeletonConfThreshold,
     bytetrackHighThresh: a.bytetrackHighThresh,
     bytetrackLowThresh: a.bytetrackLowThresh,
     bytetrackNewTrackThresh: a.bytetrackNewTrackThresh,
     bytetrackBuffer: a.bytetrackBuffer,
     bytetrackMatchThresh: a.bytetrackMatchThresh,
+    localTrackMinConfirmSec: a.localTrackMinConfirmSec,
+    localTrackMaxConvertLost: a.localTrackMaxConvertLost,
+    localTrackMaxLostSec: a.localTrackMaxLostSec,
+    localTrackMaxTentativeSec: a.localTrackMaxTentativeSec,
     faceInstantThreshold: a.faceInstantThreshold,
     faceFastThreshold: a.faceFastThreshold,
     strangerDedupThreshold: a.strangerDedupThreshold,
+    strangerDedupBodyThreshold: a.strangerDedupBodyThreshold,
+    strangerFaceWeakBelow: a.strangerFaceWeakBelow,
   };
 }
 
@@ -118,24 +124,26 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
   | 'yoloPersonConfThreshold'
   | 'reidTimeoutSeconds'
   | 'reidSimilarityThreshold'
+  | 'intervalFace'
   | 'faceDetThreshold'
   | 'faceMatchThreshold'
   | 'faceConfirmThreshold'
   | 'faceConfirmMinVotes'
   | 'strangerMarkMinVotes'
-  | 'combinedReidThreshold'
-  | 'skeletonWeight'
-  | 'handoffSkeletonThreshold'
   | 'maxReidPersons'
-  | 'skeletonConfThreshold'
   | 'bytetrackHighThresh'
   | 'bytetrackLowThresh'
   | 'bytetrackNewTrackThresh'
   | 'bytetrackBuffer'
   | 'bytetrackMatchThresh'
+  | 'localTrackMinConfirmSec'
+  | 'localTrackMaxConvertLost'
+  | 'localTrackMaxLostSec'
+  | 'localTrackMaxTentativeSec'
   | 'faceInstantThreshold'
   | 'faceFastThreshold'
   | 'strangerDedupThreshold'
+  | 'strangerFaceWeakBelow'
 > {
   return {
     enrollmentMinImages: parseIntBounded(map.get('enrollment_min_images'), d.enrollmentMinImages, 1, 30),
@@ -165,6 +173,7 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
       0,
       1,
     ),
+    intervalFace: parseIntBounded(map.get('interval_face'), d.intervalFace, 0, 120),
     faceDetThreshold: parseFloatBounded(map.get('face_det_threshold'), d.faceDetThreshold, 0, 1),
     faceMatchThreshold: parseFloatBounded(map.get('face_match_threshold'), d.faceMatchThreshold, 0, 1),
     faceConfirmThreshold: parseFloatBounded(
@@ -180,19 +189,51 @@ function buildAiSlice(map: Map<string, string>, d: ReturnType<typeof defaultsFro
       1,
       100,
     ),
-    combinedReidThreshold: parseFloatBounded(map.get('combined_reid_threshold'), d.combinedReidThreshold, 0, 1),
-    skeletonWeight: parseFloatBounded(map.get('skeleton_weight'), d.skeletonWeight, 0, 1),
-    handoffSkeletonThreshold: parseFloatBounded(map.get('handoff_skeleton_threshold'), d.handoffSkeletonThreshold, 0, 1),
     maxReidPersons: parseIntBounded(map.get('max_reid_persons'), d.maxReidPersons, 1, 10),
-    skeletonConfThreshold: parseFloatBounded(map.get('skeleton_conf_threshold'), d.skeletonConfThreshold, 0, 1),
     bytetrackHighThresh: parseFloatBounded(map.get('bytetrack_high_thresh'), d.bytetrackHighThresh, 0, 1),
     bytetrackLowThresh: parseFloatBounded(map.get('bytetrack_low_thresh'), d.bytetrackLowThresh, 0, 1),
     bytetrackNewTrackThresh: parseFloatBounded(map.get('bytetrack_new_track_thresh'), d.bytetrackNewTrackThresh, 0, 1),
     bytetrackBuffer: parseIntBounded(map.get('bytetrack_buffer'), d.bytetrackBuffer, 1, 300),
     bytetrackMatchThresh: parseFloatBounded(map.get('bytetrack_match_thresh'), d.bytetrackMatchThresh, 0, 1),
+    localTrackMinConfirmSec: parseFloatBounded(
+      map.get('local_track_min_confirm_sec'),
+      d.localTrackMinConfirmSec,
+      0.1,
+      120,
+    ),
+    localTrackMaxConvertLost: parseFloatBounded(
+      map.get('local_track_max_convert_lost'),
+      d.localTrackMaxConvertLost,
+      0.1,
+      120,
+    ),
+    localTrackMaxLostSec: parseFloatBounded(
+      map.get('local_track_max_lost_sec'),
+      d.localTrackMaxLostSec,
+      0.1,
+      600,
+    ),
+    localTrackMaxTentativeSec: parseFloatBounded(
+      map.get('local_track_max_tentative_sec'),
+      d.localTrackMaxTentativeSec,
+      0.1,
+      120,
+    ),
     faceInstantThreshold: parseFloatBounded(map.get('face_instant_threshold'), d.faceInstantThreshold, 0, 1),
     faceFastThreshold: parseFloatBounded(map.get('face_fast_threshold'), d.faceFastThreshold, 0, 1),
     strangerDedupThreshold: parseFloatBounded(map.get('stranger_dedup_threshold'), d.strangerDedupThreshold, 0, 1),
+    strangerDedupBodyThreshold: parseFloatBounded(
+      map.get('stranger_dedup_body_threshold'),
+      d.strangerDedupBodyThreshold,
+      0,
+      1,
+    ),
+    strangerFaceWeakBelow: parseFloatBounded(
+      map.get('stranger_face_weak_below'),
+      d.strangerFaceWeakBelow,
+      0,
+      1,
+    ),
   };
 }
 
