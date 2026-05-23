@@ -8,7 +8,10 @@ export const PATHS = {
   cameras: '/cameras',
   cameraTopology: '/cameras/topology',
   trace: '/trace',
-  traceLive: '/trace/live',
+  /** Đang hiện diện (realtime) — tách khỏi tra cứu hành trình */
+  live: '/live',
+  /** @deprecated use PATHS.live */
+  traceLive: '/live',
   strangers: '/strangers',
   reports: '/reports',
   settings: '/settings',

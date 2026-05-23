@@ -5,6 +5,7 @@
   "attendance": "Presence",
   "cameras": "Cameras",
   "cameraTopology": "Camera topology",
+  "live": "Live presence",
   "traceLive": "Live presence",
   "trace": "Journey lookup",
   "strangers": "Strangers",

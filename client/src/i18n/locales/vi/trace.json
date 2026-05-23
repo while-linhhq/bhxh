@@ -1,18 +1,84 @@
 {
   "live": {
-    "title": "Truy vết — Đang hiện diện",
-    "updated": "Cập nhật: {{time}} · Tự động làm mới 10s",
+    "title": "Đang hiện diện",
+    "subtitle": "Danh sách realtime: ai đang trong tầm camera (visit chưa đóng). Cập nhật ngay khi vào/ra frame qua WebSocket; thời gian tại chỗ tick mỗi giây.",
+    "realtimeBadge": "Realtime",
+    "tabs": {
+      "members": "Thành viên",
+      "strangers": "Người lạ"
+    },
+    "presenceKind": {
+      "member": "Thành viên",
+      "stranger": "Người lạ",
+      "pending_recognition": "Đang nhận diện"
+    },
+    "filters": {
+      "camera": "Camera",
+      "allCameras": "Tất cả camera",
+      "search": "Tìm kiếm",
+      "searchPlaceholder": "Tên, phòng ban…",
+      "searchStrangerPlaceholder": "ID người lạ, track…"
+    },
+    "updated": "Đồng bộ dữ liệu: {{time}}",
     "peopleCount": "{{count}} người",
     "enteredAt": "Vào lúc {{time}} · {{relative}}",
     "fromCamera": "từ {{camera}}",
-    "empty": "Không có ai đang hiện diện trong hệ thống"
+    "empty": "Không có ai đang hiện diện trong hệ thống",
+    "columns": {
+      "snapshot": "Ảnh",
+      "subject": "Đối tượng",
+      "status": "Trạng thái",
+      "camera": "Camera / khu vực",
+      "entered": "Vào lúc",
+      "dwell": "Thời gian tại chỗ",
+      "cameFrom": "Từ camera",
+      "track": "Track Re-ID",
+      "journey": "Hành trình"
+    },
+    "summary": {
+      "present": "Đang hiện diện",
+      "cameras": "Camera có người",
+      "longestDwell": "Lâu nhất tại một chỗ",
+      "onSite": "Trên site",
+      "memberLine": "{{count}} thành viên",
+      "strangerBreakdown": "Phân loại",
+      "strangerLine": "{{strangers}} người lạ · {{pending}} đang nhận diện"
+    }
   },
   "journey": {
-    "title": "Truy vết hành trình",
-    "identityLabel": "Mã nhân viên / ID đối tượng",
+    "title": "Tra cứu hành trình",
+    "tabs": {
+      "recognized": "Đã nhận diện",
+      "stranger": "Người lạ"
+    },
+    "strangerIdLabel": "ID người lạ",
+    "strangerIdPlaceholder": "UUID người lạ",
+    "identityLabel": "Mã thành viên / nhân viên",
     "identityPlaceholder": "NV001 hoặc STR_abc123",
     "search": "Tra cứu",
+    "searchHint": "Nhập UUID thành viên (sau khi đã nhận diện) hoặc UUID người lạ từ danh sách Người lạ. Hệ thống hiển thị từng lần xuất hiện theo camera, thời gian lưu lại và hướng di chuyển.",
     "resultTitle": "Hành trình: <strong>{{id}}</strong> ngày {{date}}",
-    "empty": "Không có dữ liệu"
+    "empty": "Không có dữ liệu",
+    "stillPresent": "Đang ở đây",
+    "from": "Từ",
+    "timelineToggle": "Xem dạng timeline",
+    "columns": {
+      "step": "Bước",
+      "location": "Vị trí (camera)",
+      "movement": "Di chuyển từ",
+      "next": "Tiếp theo",
+      "entered": "Vào lúc",
+      "exited": "Rời lúc",
+      "duration": "Thời gian tại chỗ",
+      "track": "Track Re-ID",
+      "snapshot": "Ảnh"
+    },
+    "summary": {
+      "route": "Lộ trình trong ngày",
+      "stops": "Số điểm dừng",
+      "totalDuration": "Tổng thời gian (cộng các đoạn)",
+      "endpoints": "Điểm đầu → cuối",
+      "ongoing": "{{count}} điểm chưa ghi nhận rời"
+    }
   }
 }

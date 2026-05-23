@@ -1,18 +1,84 @@
 {
   "live": {
-    "title": "Trace — Live presence",
-    "updated": "Updated: {{time}} · Auto-refresh 10s",
+    "title": "Live presence",
+    "subtitle": "Realtime list of who is in camera view (open visit). Updates on enter/exit via WebSocket; dwell time ticks every second.",
+    "realtimeBadge": "Live",
+    "tabs": {
+      "members": "Members",
+      "strangers": "Strangers"
+    },
+    "presenceKind": {
+      "member": "Member",
+      "stranger": "Stranger",
+      "pending_recognition": "Recognizing"
+    },
+    "filters": {
+      "camera": "Camera",
+      "allCameras": "All cameras",
+      "search": "Search",
+      "searchPlaceholder": "Name, department…",
+      "searchStrangerPlaceholder": "Stranger ID, track…"
+    },
+    "updated": "Data sync: {{time}}",
     "peopleCount": "{{count}} people",
     "enteredAt": "Entered at {{time}} · {{relative}}",
     "fromCamera": "from {{camera}}",
-    "empty": "No one is currently present in the system"
+    "empty": "No one is currently present in the system",
+    "columns": {
+      "snapshot": "Photo",
+      "subject": "Subject",
+      "status": "Status",
+      "camera": "Camera / zone",
+      "entered": "Entered",
+      "dwell": "Dwell time",
+      "cameFrom": "From camera",
+      "track": "Re-ID track",
+      "journey": "Journey"
+    },
+    "summary": {
+      "present": "Present now",
+      "cameras": "Active cameras",
+      "longestDwell": "Longest dwell",
+      "onSite": "On site",
+      "memberLine": "{{count}} members",
+      "strangerBreakdown": "Breakdown",
+      "strangerLine": "{{strangers}} strangers · {{pending}} recognizing"
+    }
   },
   "journey": {
     "title": "Journey lookup",
-    "identityLabel": "Employee ID / subject ID",
+    "tabs": {
+      "recognized": "Recognized",
+      "stranger": "Strangers"
+    },
+    "strangerIdLabel": "Stranger ID",
+    "strangerIdPlaceholder": "Stranger UUID",
+    "identityLabel": "Member / employee ID",
     "identityPlaceholder": "NV001 or STR_abc123",
     "search": "Search",
+    "searchHint": "Enter member UUID (recognized) or stranger UUID from the Strangers list. Each row is one camera visit with dwell time and movement direction.",
     "resultTitle": "Journey: <strong>{{id}}</strong> on {{date}}",
-    "empty": "No data"
+    "empty": "No data",
+    "stillPresent": "Still here",
+    "from": "From",
+    "timelineToggle": "Show timeline view",
+    "columns": {
+      "step": "Step",
+      "location": "Location (camera)",
+      "movement": "Arrived from",
+      "next": "Next",
+      "entered": "Entered",
+      "exited": "Left",
+      "duration": "Dwell time",
+      "track": "Re-ID track",
+      "snapshot": "Photo"
+    },
+    "summary": {
+      "route": "Route for the day",
+      "stops": "Stops",
+      "totalDuration": "Total time (sum of segments)",
+      "endpoints": "First → last",
+      "ongoing": "{{count}} stop(s) still open"
+    }
   }
 }

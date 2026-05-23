@@ -52,7 +52,8 @@ const AppRouter: FC = () => {
           <Route path={PATHS.attendance} element={<ProtectedRoute><AttendancePage /></ProtectedRoute>} />
           <Route path={PATHS.cameras} element={<ProtectedRoute><CamerasPage /></ProtectedRoute>} />
           <Route path={PATHS.cameraTopology} element={<ProtectedRoute><CameraTopologyPage /></ProtectedRoute>} />
-          <Route path={PATHS.traceLive} element={<ProtectedRoute><LivePage /></ProtectedRoute>} />
+          <Route path={PATHS.live} element={<ProtectedRoute><LivePage /></ProtectedRoute>} />
+          <Route path="/trace/live" element={<Navigate to={PATHS.live} replace />} />
           <Route path={PATHS.trace} element={<ProtectedRoute><TracePage /></ProtectedRoute>} />
           <Route path={PATHS.strangers} element={<ProtectedRoute><StrangersPage /></ProtectedRoute>} />
           <Route path={PATHS.reports} element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
