@@ -105,6 +105,7 @@ model Stranger {
 model StrangerReference {
   id               String   @id @default(uuid())
   strangerId       String   @map("stranger_id")
+  workDate         DateTime @map("work_date") @db.Date
   bodySnapshotPath String   @map("body_snapshot_path")
   faceSnapshotPath String?  @map("face_snapshot_path")
   qdrantFacePointId BigInt? @map("qdrant_face_point_id")
@@ -119,6 +120,7 @@ model StrangerReference {
 
   @@index([strangerId])
   @@index([strangerId, isBaseline])
+  @@index([strangerId, workDate])
   @@map("stranger_references")
 }
 
