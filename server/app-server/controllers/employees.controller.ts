@@ -3,6 +3,10 @@ import axios from 'axios';
 
 import * as aiClient from '../services/ai-client.js';
 import * as employeesService from '../services/employees.service.js';
+import {
+  mapEnrollmentThumbnails,
+  streamEnrollmentPhoto,
+} from '../services/enrollment-thumbnail.js';
 import { getSettingsSnapshot } from '../services/settings-cache.js';
 import { AppError, asyncHandler } from '../utils/app-error.js';
 import { param } from '../utils/params.js';
@@ -10,13 +14,19 @@ import { createEmployeeSchema, updateEmployeeSchema } from '../validators/employ
 
 export const list = asyncHandler(async (req: Request, res: Response) => {
   const isActive = req.query.isActive === 'true' ? true : req.query.isActive === 'false' ? false : undefined;
-  const data = await employeesService.listEmployees(isActive);
+  const rows = await employeesService.listEmployees(isActive);
+  const data = await mapEnrollmentThumbnails(rows);
   res.json({ success: true, data });
 });
 
 export const getOne = asyncHandler(async (req: Request, res: Response) => {
-  const data = await employeesService.getEmployee(param(req.params.id));
+  const emp = await employeesService.getEmployee(param(req.params.id));
+  const [data] = await mapEnrollmentThumbnails([emp]);
   res.json({ success: true, data });
+});
+
+export const enrollmentPhoto = asyncHandler(async (req: Request, res: Response) => {
+  await streamEnrollmentPhoto(param(req.params.id), res);
 });
 
 export const create = asyncHandler(async (req: Request, res: Response) => {

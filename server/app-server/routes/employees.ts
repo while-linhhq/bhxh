@@ -95,6 +95,7 @@ router.post('/', authorize('admin', 'manager'), employeesController.create);
  *     responses:
  *       204: { description: Deleted }
  */
+router.get('/:id/enrollment-photo', employeesController.enrollmentPhoto);
 router.get('/:id', employeesController.getOne);
 router.put('/:id', authorize('admin', 'manager'), employeesController.update);
 router.delete('/:id', authorize('admin'), employeesController.remove);
