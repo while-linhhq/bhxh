@@ -2,9 +2,15 @@
   "title": "Strangers & alerts",
   "tabs": {
     "today": "Strangers",
-    "longStay": "Long stay alerts (>10 min)"
+    "unconfirmed": "Unconfirmed identity"
+  },
+  "filters": {
+    "all": "All",
+    "allCameras": "All cameras"
   },
   "columns": {
+    "rowNum": "#",
+    "visitId": "Visit ID",
     "snapshot": "Photo",
     "strangerId": "Stranger ID",
     "subjectId": "Subject ID",
@@ -14,7 +20,9 @@
     "time": "Time",
     "duration": "Duration",
     "status": "Status",
-    "compare": "Compare"
+    "compare": "Compare",
+    "confirm": "Confirm",
+    "journey": "Journey"
   },
   "identityKind": {
     "stranger": "Stranger",
@@ -22,19 +30,43 @@
     "employee": "Employee"
   },
   "status": {
-    "resolved": "Resolved",
-    "unresolved": "Unresolved"
+    "confirmed": "Confirmed",
+    "unconfirmed": "Unconfirmed"
+  },
+  "unconfirmed": {
+    "empty": "No unconfirmed subjects for this date"
+  },
+  "toast": {
+    "deleted": "Stranger removed",
+    "visitDeleted": "Record removed"
+  },
+  "confirmModal": {
+    "title": "Confirm stranger → member",
+    "description": "Link this stranger to an existing member: augment their face template with camera snapshots, move trace visits to attendance, and improve future recognition.",
+    "employeeLabel": "Member",
+    "employeePlaceholder": "Select member…",
+    "hint": "Face images from the compare gallery are blended into the current ArcFace template (not a full replace). Subject visits for this stranger become employee visits.",
+    "submit": "Confirm",
+    "submitting": "Processing…",
+    "toastSuccess": "Linked to member — {{count}} visits migrated, {{embeddings}} face samples added"
+  },
+  "confirm": {
+    "deleteTitle": "Delete stranger",
+    "deleteMessage": "Remove this stranger and related references? This cannot be undone.",
+    "deleteVisitTitle": "Delete record",
+    "deleteVisitMessage": "Remove this unconfirmed visit record?"
   },
   "compareModal": {
     "title": "Stranger compare",
+    "sortNewest": "Baseline first, then newer comparison images",
     "bodyLabel": "Full body (from camera)",
     "bodyAlt": "Stranger body snapshot",
     "faceLabel": "Face",
     "faceAlt": "Stranger face",
     "bodyFallbackFace": "No body image yet — showing face",
     "noImage": "No compare image available",
-    "galleryHint": "Body gallery vs first detection (baseline). Scores are cosine similarity to baseline.",
-    "baseline": "Baseline (first)",
+    "galleryHint": "Body gallery vs first detection today (baseline). Scores are cosine similarity to baseline.",
+    "baseline": "Baseline (first today)",
     "scoreFace": "Face vs baseline",
     "scoreBody": "Body vs baseline",
     "scoreAvg": "Average vs baseline",

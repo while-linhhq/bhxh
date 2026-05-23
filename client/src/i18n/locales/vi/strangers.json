@@ -2,9 +2,15 @@
   "title": "Người lạ & Cảnh báo",
   "tabs": {
     "today": "Người lạ",
-    "longStay": "Cảnh báo ở lâu (>10 phút)"
+    "unconfirmed": "Chưa xác nhận danh tính"
+  },
+  "filters": {
+    "all": "Tất cả",
+    "allCameras": "Tất cả camera"
   },
   "columns": {
+    "rowNum": "STT",
+    "visitId": "ID lượt",
     "snapshot": "Ảnh",
     "strangerId": "ID người lạ",
     "subjectId": "ID Đối tượng",
@@ -14,7 +20,9 @@
     "time": "Thời điểm",
     "duration": "Thời gian",
     "status": "Trạng thái",
-    "compare": "Đối chiếu"
+    "compare": "Đối chiếu",
+    "confirm": "Xác nhận",
+    "journey": "Hành trình"
   },
   "identityKind": {
     "stranger": "Người lạ",
@@ -22,19 +30,43 @@
     "employee": "Nhân viên"
   },
   "status": {
-    "resolved": "Đã xử lý",
-    "unresolved": "Chưa xử lý"
+    "confirmed": "Đã xác nhận",
+    "unconfirmed": "Chưa xác nhận"
+  },
+  "unconfirmed": {
+    "empty": "Không có đối tượng chưa xác nhận trong ngày này"
+  },
+  "toast": {
+    "deleted": "Đã xóa người lạ",
+    "visitDeleted": "Đã xóa bản ghi"
+  },
+  "confirmModal": {
+    "title": "Xác nhận người lạ → thành viên",
+    "description": "Gắn người lạ với thành viên đã có: bổ sung embedding khuôn mặt từ ảnh camera, chuyển lượt truy vết sang điểm danh và cải thiện nhận diện sau này.",
+    "employeeLabel": "Thành viên",
+    "employeePlaceholder": "Chọn thành viên…",
+    "hint": "Ảnh khuôn mặt từ gallery đối chiếu sẽ được trộn vào mẫu ArcFace hiện có (không ghi đè hoàn toàn). Các lượt subject_visits của người lạ này chuyển sang nhân viên đã chọn.",
+    "submit": "Xác nhận",
+    "submitting": "Đang xử lý…",
+    "toastSuccess": "Đã gắn thành viên — {{count}} lượt truy vết, {{embeddings}} ảnh mặt bổ sung embedding"
+  },
+  "confirm": {
+    "deleteTitle": "Xóa người lạ",
+    "deleteMessage": "Xóa người lạ này và dữ liệu đối chiếu liên quan? Không thể hoàn tác.",
+    "deleteVisitTitle": "Xóa bản ghi",
+    "deleteVisitMessage": "Xóa bản ghi chưa xác nhận danh tính này?"
   },
   "compareModal": {
     "title": "Đối chiếu người lạ",
+    "sortNewest": "Baseline đầu tiên, các ảnh đối chiếu mới hơn sau",
     "bodyLabel": "Toàn thân (từ camera)",
     "bodyAlt": "Ảnh body người lạ",
     "faceLabel": "Khuôn mặt",
     "faceAlt": "Ảnh khuôn mặt",
     "bodyFallbackFace": "Chưa có ảnh body — hiển thị khuôn mặt",
     "noImage": "Chưa có ảnh đối chiếu",
-    "galleryHint": "Gallery ảnh body so với lần nhận đầu (baseline). Điểm là cosine similarity so baseline.",
-    "baseline": "Baseline (lần đầu)",
+    "galleryHint": "Gallery ảnh body so với lần nhận đầu trong ngày (baseline). Điểm là cosine similarity so baseline.",
+    "baseline": "Baseline (lần đầu trong ngày)",
     "scoreFace": "Face so baseline",
     "scoreBody": "Body so baseline",
     "scoreAvg": "Trung bình so baseline",

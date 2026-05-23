@@ -10,11 +10,13 @@ export interface Stranger {
   bodySnapshotPath: string | null;
   bodySnapshotUrl: string | null;
   createdAt: string;
+  lastReferenceAt?: string | null;
 }
 
 export interface StrangerReference {
   id: string;
   strangerId: string;
+  workDate: string;
   bodySnapshotPath: string;
   faceSnapshotPath: string | null;
   bodySnapshotUrl: string;
@@ -37,4 +39,13 @@ export interface StrangersResponse {
 export interface StrangerReferencesResponse {
   success: boolean;
   data: StrangerReference[];
+}
+
+export interface ConfirmStrangerResult {
+  strangerId: string;
+  employeeId: string;
+  visitsMigrated: number;
+  embeddingsAdded: number;
+  imagesSaved: number;
+  hadPriorTemplate: boolean;
 }

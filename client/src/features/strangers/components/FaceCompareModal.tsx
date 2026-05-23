@@ -14,6 +14,7 @@ import type { Stranger, StrangerReference } from '../types/stranger.types';
 
 interface FaceCompareModalProps {
   stranger: Stranger | null;
+  workDate: string;
   onClose: () => void;
 }
 
@@ -96,19 +97,21 @@ function ReferenceCard({
   );
 }
 
-export const FaceCompareModal: FC<FaceCompareModalProps> = ({ stranger, onClose }) => {
+export const FaceCompareModal: FC<FaceCompareModalProps> = ({ stranger, workDate, onClose }) => {
   const { t } = useTranslation('strangers');
   const queryClient = useQueryClient();
 
   const { data: references = [], isLoading, isError } = useQuery({
-    queryKey: ['stranger-references', stranger?.id],
-    queryFn: () => getStrangerReferences(stranger!.id),
+    queryKey: ['stranger-references', stranger?.id, workDate],
+    queryFn: () => getStrangerReferences(stranger!.id, { date: workDate }),
     enabled: stranger !== null,
   });
 
   const invalidate = () => {
     if (stranger) {
-      void queryClient.invalidateQueries({ queryKey: ['stranger-references', stranger.id] });
+      void queryClient.invalidateQueries({
+        queryKey: ['stranger-references', stranger.id, workDate],
+      });
       void queryClient.invalidateQueries({ queryKey: ['strangers-list'] });
     }
   };
@@ -134,6 +137,7 @@ export const FaceCompareModal: FC<FaceCompareModalProps> = ({ stranger, onClose 
         <div className="space-y-3">
           <p className="text-xs text-neutral-500 font-mono break-all">{stranger.id}</p>
           <p className="text-xs text-neutral-600">{t('compareModal.galleryHint')}</p>
+          <p className="text-xs text-neutral-400">{t('compareModal.sortNewest')}</p>
           <div
             className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[32rem] overflow-y-auto pr-1"
             data-testid="stranger-compare-gallery"
