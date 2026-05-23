@@ -5,7 +5,20 @@ import { db } from '../services/db.js';
 import { env } from '../config/env.js';
 import { cameraNameByIds } from '../services/camera-labels.js';
 import { deleteStrangerReferencePoints } from '../services/ai-client.js';
+import { confirmStrangerAsEmployee } from '../services/strangers/confirm-stranger.js';
+import { param } from '../utils/params.js';
 import { buildStorageProxyPath } from '../utils/storage-proxy-url.js';
+import { confirmStrangerSchema } from '../validators/stranger.validator.js';
+
+function parseWorkDateParam(date: string): { gte: Date; lt: Date } {
+  const start = new Date(date);
+  if (Number.isNaN(start.getTime())) {
+    throw new AppError('Invalid date', 422, 'VALIDATION_ERROR');
+  }
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 1);
+  return { gte: start, lt: end };
+}
 
 function mapReferenceRow(
   r: Awaited<ReturnType<typeof db.strangerReference.findMany>>[number],
@@ -13,6 +26,7 @@ function mapReferenceRow(
   return {
     id: r.id,
     strangerId: r.strangerId,
+    workDate: r.workDate.toISOString().slice(0, 10),
     bodySnapshotPath: r.bodySnapshotPath,
     faceSnapshotPath: r.faceSnapshotPath,
     bodySnapshotUrl: buildStorageProxyPath(env.minio.bucketSnapshots, r.bodySnapshotPath),
@@ -62,21 +76,51 @@ export const list = asyncHandler(async (req: Request, res: Response) => {
     : req.query.resolved === 'false' ? false
     : undefined;
 
-  const where = resolved !== undefined ? { isResolved: resolved } : {};
+  const cameraId = (req.query.cameraId as string | undefined)?.trim();
+  const date = req.query.date as string | undefined;
+
+  const where: {
+    isResolved?: boolean;
+    firstCamera?: string;
+    firstSeenAt?: { gte: Date; lt: Date };
+  } = resolved !== undefined ? { isResolved: resolved } : {};
+
+  if (cameraId) {
+    where.firstCamera = cameraId;
+  }
+  if (date) {
+    const start = new Date(date);
+    const end = new Date(date);
+    end.setDate(end.getDate() + 1);
+    where.firstSeenAt = { gte: start, lt: end };
+  }
 
   const [total, rows] = await Promise.all([
     db.stranger.count({ where }),
     db.stranger.findMany({
       where,
-      orderBy: { firstSeenAt: 'desc' },
+      include: {
+        references: {
+          select: { createdAt: true },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
       take: limit,
       skip: offset,
     }),
   ]);
 
-  const cameraNames = await cameraNameByIds(rows.map((s) => s.firstCamera));
+  const sorted = [...rows].sort((a, b) => {
+    const aRef = a.references[0]?.createdAt?.getTime() ?? 0;
+    const bRef = b.references[0]?.createdAt?.getTime() ?? 0;
+    if (bRef !== aRef) return bRef - aRef;
+    return b.firstSeenAt.getTime() - a.firstSeenAt.getTime();
+  });
 
-  const data = rows.map((s) => {
+  const cameraNames = await cameraNameByIds(sorted.map((s) => s.firstCamera));
+
+  const data = sorted.map((s) => {
     const snapshotUrl = s.snapshotPath
       ? buildStorageProxyPath(env.minio.bucketSnapshots, s.snapshotPath)
       : null;
@@ -84,7 +128,9 @@ export const list = asyncHandler(async (req: Request, res: Response) => {
       ? buildStorageProxyPath(env.minio.bucketSnapshots, s.bodySnapshotPath)
       : null;
     const firstCameraName = s.firstCamera ? cameraNames.get(s.firstCamera) ?? null : null;
-    return { ...s, snapshotUrl, bodySnapshotUrl, firstCameraName };
+    const lastReferenceAt = s.references[0]?.createdAt?.toISOString() ?? null;
+    const { references: _refs, ...rest } = s;
+    return { ...rest, snapshotUrl, bodySnapshotUrl, firstCameraName, lastReferenceAt };
   });
 
   res.json({ success: true, data, pagination: { total, limit, offset } });
@@ -115,6 +161,25 @@ export const list = asyncHandler(async (req: Request, res: Response) => {
  *           application/json:
  *             schema: { $ref: '#/components/schemas/SuccessEnvelope' }
  */
+/**
+ * @openapi
+ * /strangers/{id}/confirm:
+ *   post:
+ *     tags: [Strangers]
+ *     summary: Link stranger to an employee — augment face template and migrate visits
+ *     security: [{ bearerAuth: [] }]
+ */
+export const confirm = asyncHandler(async (req: Request, res: Response) => {
+  const strangerId = param(req.params.id);
+  const parsed = confirmStrangerSchema.safeParse(req.body);
+  if (!parsed.success) {
+    throw new AppError('Validation failed', 422, 'VALIDATION_ERROR');
+  }
+
+  const result = await confirmStrangerAsEmployee(strangerId, parsed.data.employeeId);
+  res.json({ success: true, data: result });
+});
+
 export const resolve = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string;
   const note: string | undefined = typeof req.body.note === 'string' ? req.body.note : undefined;
@@ -137,15 +202,21 @@ export const resolve = asyncHandler(async (req: Request, res: Response) => {
  */
 export const listReferences = asyncHandler(async (req: Request, res: Response) => {
   const strangerId = req.params.id as string;
+  const date = (req.query.date as string | undefined)?.trim();
 
   const stranger = await db.stranger.findUnique({ where: { id: strangerId }, select: { id: true } });
   if (!stranger) {
     throw new AppError('Stranger not found', 404, 'STRANGER_NOT_FOUND');
   }
 
+  const where: { strangerId: string; workDate?: { gte: Date; lt: Date } } = { strangerId };
+  if (date) {
+    where.workDate = parseWorkDateParam(date);
+  }
+
   const rows = await db.strangerReference.findMany({
-    where: { strangerId },
-    orderBy: [{ isBaseline: 'desc' }, { createdAt: 'asc' }],
+    where,
+    orderBy: [{ isBaseline: 'desc' }, { createdAt: 'desc' }],
   });
 
   res.json({ success: true, data: rows.map(mapReferenceRow) });
@@ -159,6 +230,47 @@ export const listReferences = asyncHandler(async (req: Request, res: Response) =
  *     summary: Delete a compare reference (Qdrant points + DB row)
  *     security: [{ bearerAuth: [] }]
  */
+export const remove = asyncHandler(async (req: Request, res: Response) => {
+  const strangerId = param(req.params.id);
+
+  const stranger = await db.stranger.findUnique({
+    where: { id: strangerId },
+    include: { references: true },
+  });
+  if (!stranger) {
+    throw new AppError('Stranger not found', 404, 'STRANGER_NOT_FOUND');
+  }
+
+  for (const ref of stranger.references) {
+    if (!ref.isBaseline) {
+      try {
+        await deleteStrangerReferencePoints(ref.id);
+      } catch {
+        /* best-effort Qdrant cleanup */
+      }
+    }
+  }
+
+  const baselineRefs = stranger.references.filter((r) => r.isBaseline);
+  for (const ref of baselineRefs) {
+    try {
+      await deleteStrangerReferencePoints(ref.id);
+    } catch {
+      /* best-effort */
+    }
+  }
+
+  await db.$transaction([
+    db.strangerReference.deleteMany({ where: { strangerId } }),
+    db.subjectVisit.deleteMany({
+      where: { identityType: 'stranger', identityId: strangerId },
+    }),
+    db.stranger.delete({ where: { id: strangerId } }),
+  ]);
+
+  res.json({ success: true, data: { id: strangerId } });
+});
+
 export const deleteReference = asyncHandler(async (req: Request, res: Response) => {
   const strangerId = req.params.id as string;
   const refId = req.params.refId as string;

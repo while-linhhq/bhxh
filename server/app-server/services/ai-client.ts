@@ -92,6 +92,34 @@ export async function deleteStrangerReferencePoints(referenceId: string): Promis
   await aiHttp.delete(`/internal/strangers/references/${referenceId}`);
 }
 
+export async function deleteStrangerVectors(strangerId: string): Promise<void> {
+  await aiHttp.delete(`/internal/strangers/${strangerId}`);
+}
+
+export interface AugmentEnrollmentResult {
+  success: boolean;
+  embeddings_added: number;
+  images_saved: number;
+  had_prior_template: boolean;
+  existing_weight: number;
+}
+
+export async function augmentEmployeeEnrollment(
+  employeeId: string,
+  files: Array<{ buffer: Buffer; originalname: string; mimetype: string }>,
+): Promise<AugmentEnrollmentResult> {
+  const form = new FormData();
+  for (const f of files) {
+    form.append('files', f.buffer, { filename: f.originalname, contentType: f.mimetype });
+  }
+  const { data } = await aiHttp.post<AugmentEnrollmentResult>(
+    `/internal/enrollment/employees/${employeeId}/augment`,
+    form,
+    { headers: form.getHeaders(), timeout: 120_000 },
+  );
+  return data;
+}
+
 export async function setDebugPreview(cameraId: string, enabled: boolean): Promise<void> {
   try {
     await aiHttp.post(`/internal/cameras/${cameraId}/debug-preview`, { enabled });

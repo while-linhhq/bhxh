@@ -13,7 +13,13 @@ function createPrismaClient(): PrismaClient {
 }
 
 function isStalePrismaClient(client: PrismaClient): boolean {
-  return !('strangerReference' in client) || client.strangerReference === undefined;
+  if (!('strangerReference' in client) || client.strangerReference === undefined) {
+    return true;
+  }
+  // After schema changes (e.g. stranger_references.work_date), regenerate + restart.
+  const model = (client as unknown as { _runtimeDataModel?: { models?: Record<string, { fields?: { name: string }[] }> } })
+    ._runtimeDataModel?.models?.StrangerReference;
+  return Boolean(model?.fields && !model.fields.some((f) => f.name === 'workDate'));
 }
 
 let prisma = globalForPrisma.prisma;
