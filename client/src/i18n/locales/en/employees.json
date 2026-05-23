@@ -4,6 +4,8 @@
   "totalCount": "Total: <strong>{{count}}</strong> members",
   "empty": "No members yet",
   "columns": {
+    "rowNum": "#",
+    "enrollmentPhoto": "Enrollment photo",
     "employeeId": "Member ID",
     "fullName": "Full name",
     "department": "Department",
@@ -11,6 +13,11 @@
     "enrollmentStatus": "Enrollment status",
     "active": "Active",
     "role": "Role"
+  },
+  "filters": {
+    "search": "Search",
+    "searchPlaceholder": "Name, department…",
+    "all": "All"
   },
   "actions": {
     "enrollFace": "Enroll face",

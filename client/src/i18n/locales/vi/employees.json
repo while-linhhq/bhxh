@@ -4,6 +4,8 @@
   "totalCount": "Tổng số: <strong>{{count}}</strong> thành viên",
   "empty": "Chưa có thành viên nào",
   "columns": {
+    "rowNum": "STT",
+    "enrollmentPhoto": "Ảnh đăng ký",
     "employeeId": "Mã thành viên",
     "fullName": "Họ và tên",
     "department": "Phòng ban",
@@ -11,6 +13,11 @@
     "enrollmentStatus": "Trạng thái đăng ký",
     "active": "Hoạt động",
     "role": "Vai trò"
+  },
+  "filters": {
+    "search": "Tìm kiếm",
+    "searchPlaceholder": "Tên, phòng ban…",
+    "all": "Tất cả"
   },
   "actions": {
     "enrollFace": "Đăng ký khuôn mặt",

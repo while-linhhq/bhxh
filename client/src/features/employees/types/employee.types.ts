@@ -9,4 +9,5 @@ export interface Employee {
   enrollmentStatus: 'pending' | 'enrolled' | 'failed';
   enrolledAt: string | null;
   createdAt: string;
+  enrollmentThumbnailUrl?: string | null;
 }

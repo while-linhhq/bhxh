@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Upload, Pencil, Trash2, FlaskConical, UserX } from 'lucide-react';
@@ -8,6 +9,9 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 import { Trans, useTranslation } from 'react-i18next';
 import { DataTable, type Column } from '@/components/ui/data-table';
+import { FilterField, TableFilterBar } from '@/components/ui/table-filter-bar';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { resolveStorageUrl } from '@/services/storage-url';
 import { Badge } from '@/components/ui/badge';
 import { Modal } from '@/components/ui/modal';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -60,6 +64,19 @@ export function EmployeeListView({ embedded = false }: EmployeeListViewProps) {
   const [enrollId, setEnrollId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
   const [removeEnrollTarget, setRemoveEnrollTarget] = useState<Employee | null>(null);
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchDraft = searchParams.get('q') ?? '';
+  const debouncedSearch = useDebouncedValue(searchDraft);
+  const enrollmentFilter = searchParams.get('enrollment') ?? '';
+  const activeFilter = searchParams.get('active') ?? '';
+
+  const setFilter = (key: string, value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setSearchParams(next, { replace: true });
+  };
 
   const { data: employees = [], isLoading } = useQuery({
     queryKey: ['employees'],
@@ -118,9 +135,45 @@ export function EmployeeListView({ embedded = false }: EmployeeListViewProps) {
     });
   };
 
-  const columns: Column<Employee>[] = useMemo(
+  const filteredEmployees = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    return employees.filter((emp) => {
+      if (enrollmentFilter && emp.enrollmentStatus !== enrollmentFilter) return false;
+      if (activeFilter === 'active' && !emp.isActive) return false;
+      if (activeFilter === 'inactive' && emp.isActive) return false;
+      if (!q) return true;
+      const hay = `${emp.fullName} ${emp.department ?? ''} ${emp.position ?? ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [employees, debouncedSearch, enrollmentFilter, activeFilter]);
+
+  const columns: Column<Employee & { rowIndex?: number }>[] = useMemo(
     () => [
-      { key: 'id', header: t('employees:columns.employeeId'), width: '100px' },
+      {
+        key: 'rowNum',
+        header: t('employees:columns.rowNum'),
+        width: '52px',
+        render: (r) => (
+          <span className="text-neutral-500 tabular-nums">{r.rowIndex ?? '—'}</span>
+        ),
+      },
+      {
+        key: 'enrollmentPhoto',
+        header: t('employees:columns.enrollmentPhoto'),
+        width: '64px',
+        render: (r) => {
+          const src = resolveStorageUrl(r.enrollmentThumbnailUrl);
+          return src ? (
+            <img
+              src={src}
+              alt=""
+              className="w-10 h-10 rounded object-cover border border-neutral-200"
+            />
+          ) : (
+            <span className="text-neutral-400 text-xs">{dash}</span>
+          );
+        },
+      },
       { key: 'fullName', header: t('employees:columns.fullName'), render: (r) => <span className="font-medium">{r.fullName}</span> },
       { key: 'department', header: t('employees:columns.department'), render: (r) => r.department ?? dash },
       { key: 'position', header: t('employees:columns.position'), render: (r) => r.position ?? dash },
@@ -236,13 +289,47 @@ export function EmployeeListView({ embedded = false }: EmployeeListViewProps) {
           <div className="px-4 py-3 border-b border-neutral-100 text-sm text-neutral-500">
             <Trans
               i18nKey="employees:totalCount"
-              values={{ count: employees.length }}
+              values={{ count: filteredEmployees.length }}
               components={{ strong: <strong className="text-neutral-800" /> }}
             />
           </div>
+          <TableFilterBar>
+            <FilterField label={t('employees:filters.search')} className="max-w-[16rem]">
+              <input
+                type="search"
+                className="form-input"
+                value={searchDraft}
+                onChange={(e) => setFilter('q', e.target.value)}
+                placeholder={t('employees:filters.searchPlaceholder')}
+              />
+            </FilterField>
+            <FilterField label={t('employees:columns.enrollmentStatus')}>
+              <select
+                className="form-select"
+                value={enrollmentFilter}
+                onChange={(e) => setFilter('enrollment', e.target.value)}
+              >
+                <option value="">{t('employees:filters.all')}</option>
+                <option value="enrolled">{t('common:status.enrolled')}</option>
+                <option value="pending">{t('common:status.pending')}</option>
+                <option value="failed">{t('common:status.failed')}</option>
+              </select>
+            </FilterField>
+            <FilterField label={t('employees:columns.active')}>
+              <select
+                className="form-select"
+                value={activeFilter}
+                onChange={(e) => setFilter('active', e.target.value)}
+              >
+                <option value="">{t('employees:filters.all')}</option>
+                <option value="active">{t('common:status.active')}</option>
+                <option value="inactive">{t('common:status.inactive')}</option>
+              </select>
+            </FilterField>
+          </TableFilterBar>
           <DataTable
             columns={columns}
-            data={employees}
+            data={filteredEmployees.map((row, index) => ({ ...row, rowIndex: index + 1 }))}
             isLoading={isLoading}
             rowKey={(r) => r.id}
             emptyMessage={t('employees:empty')}

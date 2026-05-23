@@ -87,13 +87,7 @@ export const CameraDebugPreviewModal: FC<CameraDebugPreviewModalProps> = ({
             <span className="w-3 h-3 rounded border-2 border-blue-600" aria-hidden />
             {t('debugPreview.legendPerson')}
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="w-3 h-3 rounded border-2 border-orange-500 border-dashed"
-              aria-hidden
-            />
-            {t('debugPreview.legendTrack')}
-          </span>
+          <span className="text-neutral-400">{t('debugPreview.legendStateOnBox')}</span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-3 rounded bg-green-500/40 border border-green-600" aria-hidden />
             {t('debugPreview.legendIou')}
@@ -101,10 +95,6 @@ export const CameraDebugPreviewModal: FC<CameraDebugPreviewModalProps> = ({
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-3 rounded border-2 border-yellow-500" aria-hidden />
             {t('debugPreview.legendFace')}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-0.5 bg-green-500" aria-hidden />
-            {t('debugPreview.legendSkeleton')}
           </span>
           {previewFps > 0 && (
             <span className="ml-auto tabular-nums">{t('debugPreview.fps', { fps: previewFps })}</span>

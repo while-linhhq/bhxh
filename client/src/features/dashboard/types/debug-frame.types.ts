@@ -17,7 +17,7 @@ export interface DebugFramePerson extends DebugFrameBBox {
   globalId?: string;
   identityType?: 'unknown' | 'employee' | 'stranger';
   identityId?: string;
-  keypoints?: number[][];
+  trackState?: 'TENTATIVE' | 'CONFIRMED' | 'LOST';
 }
 
 export interface DebugFrameTrack extends DebugFrameBBox {
@@ -27,6 +27,7 @@ export interface DebugFrameTrack extends DebugFrameBBox {
   orphan?: boolean;
   globalId?: string;
   identityType?: 'unknown' | 'employee' | 'stranger';
+  trackState?: 'TENTATIVE' | 'CONFIRMED' | 'LOST';
 }
 
 export interface DebugFrameFace extends DebugFrameBBox {
