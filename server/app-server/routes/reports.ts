@@ -6,28 +6,45 @@ import { authenticate, authorize } from '../middlewares/auth.js';
 const router = Router();
 
 router.use(authenticate);
+router.use(authorize('admin', 'manager'));
 
 /**
  * @openapi
- * /reports/attendance:
+ * /reports/types:
  *   get:
  *     tags: [Reports]
- *     summary: Export attendance report (Excel)
- *     security: [{ bearerAuth: [] }]
+ *     summary: List available report types
+ */
+router.get('/types', reportsController.listReportTypes);
+
+/**
+ * @openapi
+ * /reports/export:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Export report (Excel or PDF)
  *     parameters:
  *       - in: query
+ *         name: type
+ *         required: true
+ *         schema:
+ *           type: string
+ *           enum: [attendance, presence, journey, strangers, unconfirmed]
+ *       - in: query
+ *         name: format
+ *         schema: { type: string, enum: [xlsx, pdf], default: xlsx }
+ *       - in: query
  *         name: from
+ *         required: true
  *         schema: { type: string, format: date }
  *       - in: query
  *         name: to
+ *         required: true
  *         schema: { type: string, format: date }
- *     responses:
- *       200:
- *         description: Excel file
- *         content:
- *           application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
- *             schema: { type: string, format: binary }
  */
-router.get('/attendance', authorize('admin', 'manager'), reportsController.attendanceReport);
+router.get('/export', reportsController.exportReportHandler);
+
+/** Legacy attendance Excel export */
+router.get('/attendance', reportsController.attendanceReport);
 
 export default router;

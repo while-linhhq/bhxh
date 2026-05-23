@@ -1,61 +1,46 @@
 import type { Request, Response } from 'express';
 
-import ExcelJS from 'exceljs';
 import { asyncHandler, AppError } from '../utils/app-error.js';
-import { db } from '../services/db.js';
+import { exportReport } from '../services/reports/report-export.js';
+import {
+  isReportFormat,
+  isReportType,
+  REPORT_META,
+} from '../services/reports/report-types.js';
 
-export const attendanceReport = asyncHandler(async (req: Request, res: Response) => {
+function parseRange(req: Request): { from: string; to: string } {
   const { from, to } = req.query as Record<string, string>;
-  if (!from || !to) throw new AppError('from and to query params required', 400, 'VALIDATION_ERROR');
+  if (!from || !to) {
+    throw new AppError('from and to query params required', 400, 'VALIDATION_ERROR');
+  }
+  return { from, to };
+}
 
-  const records = await db.attendanceRecord.findMany({
-    where: {
-      workDate: {
-        gte: new Date(from),
-        lte: new Date(to),
-      },
-    },
-    include: { employee: { select: { fullName: true, department: true, position: true } } },
-    orderBy: [{ workDate: 'asc' }, { employee: { fullName: 'asc' } }],
-  });
+export const exportReportHandler = asyncHandler(async (req: Request, res: Response) => {
+  const typeRaw = String(req.query.type ?? req.params.type ?? '');
+  const formatRaw = String(req.query.format ?? 'xlsx');
 
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet('Báo cáo chấm công');
-
-  // Header row
-  sheet.columns = [
-    { header: 'Mã NV', key: 'employeeId', width: 12 },
-    { header: 'Họ tên', key: 'fullName', width: 28 },
-    { header: 'Phòng ban', key: 'department', width: 20 },
-    { header: 'Chức vụ', key: 'position', width: 20 },
-    { header: 'Ngày làm việc', key: 'workDate', width: 16 },
-    { header: 'Giờ vào', key: 'firstSeenAt', width: 18 },
-    { header: 'Giờ ra', key: 'lastSeenAt', width: 18 },
-    { header: 'Tổng giờ (phút)', key: 'totalMinutes', width: 16 },
-    { header: 'Trạng thái', key: 'status', width: 14 },
-  ];
-
-  // Style header
-  const headerRow = sheet.getRow(1);
-  headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B3A5C' } };
-  headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
-
-  for (const rec of records) {
-    sheet.addRow({
-      employeeId: rec.employeeId,
-      fullName: rec.employee.fullName,
-      department: rec.employee.department ?? '',
-      position: rec.employee.position ?? '',
-      workDate: rec.workDate.toISOString().split('T')[0],
-      firstSeenAt: rec.firstSeenAt ? rec.firstSeenAt.toLocaleTimeString('vi-VN') : '',
-      lastSeenAt: rec.lastSeenAt ? rec.lastSeenAt.toLocaleTimeString('vi-VN') : '',
-      totalMinutes: rec.totalDurationSeconds ? Math.round(rec.totalDurationSeconds / 60) : '',
-      status: rec.status === 'absent' ? 'Vắng' : 'Có mặt',
-    });
+  if (!isReportType(typeRaw)) {
+    throw new AppError('Invalid report type', 400, 'VALIDATION_ERROR');
+  }
+  if (!isReportFormat(formatRaw)) {
+    throw new AppError('format must be xlsx or pdf', 400, 'VALIDATION_ERROR');
   }
 
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="chamcong_${from}_${to}.xlsx"`);
-  await workbook.xlsx.write(res);
+  const { from, to } = parseRange(req);
+  await exportReport(res, typeRaw, from, to, formatRaw);
+});
+
+/** @deprecated Use GET /api/reports/export?type=attendance */
+export const attendanceReport = asyncHandler(async (req: Request, res: Response) => {
+  const { from, to } = parseRange(req);
+  await exportReport(res, 'attendance', from, to, 'xlsx');
+});
+
+export const listReportTypes = asyncHandler(async (_req: Request, res: Response) => {
+  const types = Object.values(REPORT_META).map((m) => ({
+    type: m.type,
+    title: m.title,
+  }));
+  res.json({ success: true, data: types });
 });
