@@ -6,6 +6,7 @@
     "presentOnDate": "Present on this date"
   },
   "columns": {
+    "rowNum": "#",
     "employeeId": "Member ID",
     "fullName": "Full name",
     "department": "Department",
@@ -14,5 +15,24 @@
     "duration": "Duration",
     "cameraIn": "Camera"
   },
-  "empty": "No presence recorded for this date"
+  "empty": "No presence recorded for this date",
+  "filters": {
+    "search": "Search",
+    "searchPlaceholder": "Member name…",
+    "all": "All"
+  },
+  "actions": {
+    "viewDetail": "View detail"
+  },
+  "detail": {
+    "title": "Verification detail",
+    "loadError": "Could not load detail",
+    "compareHint": "Compare enrollment photo with the face captured at check-in.",
+    "enrolledFace": "Enrolled face",
+    "detectedFace": "Detected at check-in",
+    "noEnrolled": "No enrollment photo",
+    "noDetected": "No check-in snapshot",
+    "similarity": "Match confidence",
+    "detectedCamera": "Camera"
+  }
 }

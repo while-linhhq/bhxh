@@ -6,6 +6,7 @@
     "presentOnDate": "Đã có mặt trong ngày"
   },
   "columns": {
+    "rowNum": "STT",
     "employeeId": "Mã thành viên",
     "fullName": "Họ và tên",
     "department": "Phòng ban",
@@ -14,5 +15,24 @@
     "duration": "Thời gian",
     "cameraIn": "Camera"
   },
-  "empty": "Chưa có ai được ghi nhận có mặt trong ngày này"
+  "empty": "Chưa có ai được ghi nhận có mặt trong ngày này",
+  "filters": {
+    "search": "Tìm kiếm",
+    "searchPlaceholder": "Tên thành viên…",
+    "all": "Tất cả"
+  },
+  "actions": {
+    "viewDetail": "Xem chi tiết"
+  },
+  "detail": {
+    "title": "Chi tiết xác thực",
+    "loadError": "Không tải được chi tiết",
+    "compareHint": "So sánh ảnh đăng ký với khuôn mặt chụp lúc điểm danh.",
+    "enrolledFace": "Khuôn mặt đăng ký",
+    "detectedFace": "Khuôn mặt phát hiện",
+    "noEnrolled": "Chưa có ảnh đăng ký",
+    "noDetected": "Chưa có ảnh chụp điểm danh",
+    "similarity": "Độ khớp",
+    "detectedCamera": "Camera"
+  }
 }
