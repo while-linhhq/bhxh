@@ -8,7 +8,7 @@ import { getSettingsSnapshot } from './settings-cache.js';
 
 const JWT_SECRET = new TextEncoder().encode(env.jwt.secret);
 
-const DASHBOARD_ROOMS = ['attendance_room', 'security_room', 'camera_room'] as const;
+const DASHBOARD_ROOMS = ['attendance_room', 'security_room', 'presence_room', 'camera_room'] as const;
 const DEBUG_PREVIEW_PREFIX = 'debug_preview:';
 const PREVIEW_ROLES = new Set(['admin', 'manager']);
 

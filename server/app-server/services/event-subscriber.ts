@@ -10,7 +10,14 @@ import { redisSub } from './redis.js';
 import { logger } from '../utils/logger.js';
 import { db } from './db.js';
 
-const CHANNELS = ['checkin_event', 'stranger_alert', 'stranger_snapshot', 'camera_stats', 'debug_frame'] as const;
+const CHANNELS = [
+  'checkin_event',
+  'stranger_alert',
+  'stranger_snapshot',
+  'presence_event',
+  'camera_stats',
+  'debug_frame',
+] as const;
 
 export async function startEventSubscriber(io: SocketServer): Promise<void> {
   if (redisSub.status !== 'ready') {
@@ -54,6 +61,19 @@ export async function startEventSubscriber(io: SocketServer): Promise<void> {
         return;
       }
 
+      if (channel === 'presence_event') {
+        io.to('presence_room').emit('presence_changed', {
+          action: data.action,
+          visitId: data.visit_id,
+          globalTrackId: data.global_track_id,
+          cameraId: data.camera_id,
+          identityType: data.identity_type,
+          identityId: data.identity_id,
+          timestamp: data.timestamp,
+        });
+        return;
+      }
+
       if (channel === 'stranger_snapshot') {
         const strangerId = data.stranger_id as string;
         const referenceId = data.reference_id as string | undefined;
@@ -81,11 +101,16 @@ export async function startEventSubscriber(io: SocketServer): Promise<void> {
               const bodyScore = typeof data.body_score === 'number' ? data.body_score : null;
               const avgScore = typeof data.avg_score === 'number' ? data.avg_score : null;
               const isBaseline = data.is_baseline === true;
+              const workDateRaw = typeof data.work_date === 'string' ? data.work_date : null;
+              const workDate = workDateRaw
+                ? new Date(workDateRaw)
+                : new Date();
 
               await db.strangerReference.create({
                 data: {
                   id: referenceId,
                   strangerId,
+                  workDate,
                   bodySnapshotPath,
                   faceSnapshotPath: faceSnapshotPath ?? snapshotPath ?? null,
                   qdrantFacePointId:

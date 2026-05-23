@@ -41,7 +41,7 @@ export function getSocket(): Socket {
   return socket;
 }
 
-const DASHBOARD_ROOMS = ['attendance_room', 'security_room'] as const;
+const DASHBOARD_ROOMS = ['attendance_room', 'security_room', 'presence_room'] as const;
 
 let joinOnConnectScheduled = false;
 
