@@ -10,6 +10,8 @@ coverage
 __pycache__
 .venv
 *.pyc
+server/ai-server/app/run/*
+!server/ai-server/app/run/.gitkeep
 local.db
 
 # Docker bind-mount data (infra only — không commit DB/object store)
