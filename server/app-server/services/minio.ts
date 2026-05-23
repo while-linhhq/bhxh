@@ -44,13 +44,21 @@ export function assertAllowedBucket(bucket: string): string {
   return name;
 }
 
-/** Reject path traversal and empty keys. */
+/** Reject path traversal and empty keys. Allows Unicode filenames from MinIO. */
 export function normalizeObjectPath(raw: string): string {
-  const key = raw.replace(/^\/+/, '').trim();
+  let key = raw.replace(/^\/+/, '').trim();
+  try {
+    key = key
+      .split('/')
+      .map((seg) => decodeURIComponent(seg))
+      .join('/');
+  } catch {
+    throw new AppError('Invalid object path', 400, 'VALIDATION_ERROR');
+  }
   if (!key || key.includes('..')) {
     throw new AppError('Invalid object path', 400, 'VALIDATION_ERROR');
   }
-  if (!/^[\w./\-]+$/.test(key)) {
+  if (/[\0-\x1f\x7f]/.test(key)) {
     throw new AppError('Invalid object path', 400, 'VALIDATION_ERROR');
   }
   return key;
@@ -62,4 +70,27 @@ export async function statObject(bucket: string, objectPath: string) {
 
 export async function getObjectStream(bucket: string, objectPath: string): Promise<Readable> {
   return client.getObject(bucket, objectPath);
+}
+
+/** List object keys under prefix (sorted), up to maxKeys. */
+export async function listObjectKeys(
+  bucket: string,
+  prefix: string,
+  maxKeys = 50,
+): Promise<string[]> {
+  const safeBucket = assertAllowedBucket(bucket);
+  const keys: string[] = [];
+  const stream = client.listObjectsV2(safeBucket, prefix.replace(/^\/+/, ''), true);
+
+  await new Promise<void>((resolve, reject) => {
+    stream.on('data', (obj) => {
+      if (obj.name) {
+        keys.push(obj.name);
+      }
+    });
+    stream.on('error', reject);
+    stream.on('end', resolve);
+  });
+
+  return keys.sort().slice(0, maxKeys);
 }
