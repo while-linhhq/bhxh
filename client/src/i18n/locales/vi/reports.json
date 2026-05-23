@@ -1,14 +1,65 @@
 {
-  "title": "Báo cáo có mặt",
-  "exportTitle": "Xuất báo cáo Excel",
+  "title": "Báo cáo",
+  "selectType": "Chọn loại báo cáo",
+  "selectTypeHint": "Chọn nội dung cần xuất, khoảng thời gian và định dạng file.",
   "fromDate": "Từ ngày",
   "toDate": "Đến ngày",
-  "includesTitle": "Nội dung báo cáo bao gồm:",
-  "includes": {
-    "employeeInfo": "Mã nhân viên, họ tên, phòng ban, chức vụ",
-    "times": "Ngày làm việc, giờ vào, giờ ra",
-    "duration": "Tổng thời gian làm việc (phút)",
-    "status": "Trạng thái: Có mặt / Vắng"
+  "formatLabel": "Định dạng",
+  "format": {
+    "xlsx": "Excel (.xlsx)",
+    "pdf": "PDF (.pdf)"
   },
-  "exportButton": "Xuất file Excel (.xlsx)"
+  "includesTitle": "Nội dung báo cáo:",
+  "exportExcel": "Xuất Excel",
+  "exportPdf": "Xuất PDF",
+  "exportError": "Xuất báo cáo thất bại",
+  "types": {
+    "attendance": {
+      "title": "Báo cáo có mặt",
+      "description": "Chấm công theo ngày: giờ vào/ra, thời lượng, trạng thái",
+      "includes": [
+        "Ảnh đối chiếu (camera hoặc ảnh đăng ký)",
+        "Mã thành viên, họ tên, phòng ban, chức vụ",
+        "Ngày làm việc, giờ vào, giờ ra, tổng phút",
+        "Camera vào, trạng thái có mặt / vắng / muộn"
+      ]
+    },
+    "presence": {
+      "title": "Báo cáo hiện diện",
+      "description": "Các lần phát hiện tại camera trong khoảng thời gian",
+      "includes": [
+        "Ảnh snapshot tại camera",
+        "Loại đối tượng (thành viên, người lạ, chưa xác nhận)",
+        "Camera, thời gian vào / ra",
+        "Camera trước đó (nếu có)"
+      ]
+    },
+    "journey": {
+      "title": "Báo cáo hành trình",
+      "description": "Di chuyển giữa các camera của thành viên và người lạ",
+      "includes": [
+        "Ảnh snapshot tại camera",
+        "ID đối tượng, họ tên (nếu là thành viên)",
+        "Chuỗi camera: vào, ra, từ camera, đến camera"
+      ]
+    },
+    "strangers": {
+      "title": "Báo cáo người lạ",
+      "description": "Danh sách người lạ đã nhận diện khuôn mặt",
+      "includes": [
+        "Ảnh khuôn mặt / toàn thân người lạ",
+        "ID người lạ, thời điểm lần đầu thấy",
+        "Camera, trạng thái xác nhận, ghi chú"
+      ]
+    },
+    "unconfirmed": {
+      "title": "Báo cáo chưa xác nhận danh tính",
+      "description": "Phát hiện body nhưng chưa xác định được khuôn mặt",
+      "includes": [
+        "Ảnh snapshot tại camera",
+        "Track ID, camera",
+        "Thời gian vào / ra (hoặc đang ở)"
+      ]
+    }
+  }
 }

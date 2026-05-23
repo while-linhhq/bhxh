@@ -1,14 +1,65 @@
 {
-  "title": "Attendance reports",
-  "exportTitle": "Export Excel report",
+  "title": "Reports",
+  "selectType": "Select report type",
+  "selectTypeHint": "Choose content, date range, and file format to export.",
   "fromDate": "From date",
   "toDate": "To date",
-  "includesTitle": "Report includes:",
-  "includes": {
-    "employeeInfo": "Employee ID, name, department, position",
-    "times": "Work date, check-in, check-out",
-    "duration": "Total work time (minutes)",
-    "status": "Status: Present / Absent"
+  "formatLabel": "Format",
+  "format": {
+    "xlsx": "Excel (.xlsx)",
+    "pdf": "PDF (.pdf)"
   },
-  "exportButton": "Export Excel (.xlsx)"
+  "includesTitle": "Report includes:",
+  "exportExcel": "Export Excel",
+  "exportPdf": "Export PDF",
+  "exportError": "Export failed",
+  "types": {
+    "attendance": {
+      "title": "Attendance report",
+      "description": "Daily attendance: check-in/out, duration, status",
+      "includes": [
+        "Comparison photo (camera or enrollment)",
+        "Member ID, name, department, position",
+        "Work date, first/last seen, total minutes",
+        "Check-in camera, present / absent / late status"
+      ]
+    },
+    "presence": {
+      "title": "Presence report",
+      "description": "Detections at cameras within the date range",
+      "includes": [
+        "Camera snapshot image",
+        "Subject type (member, stranger, unconfirmed)",
+        "Camera, enter / exit times",
+        "Previous camera (if any)"
+      ]
+    },
+    "journey": {
+      "title": "Journey report",
+      "description": "Movement between cameras for members and strangers",
+      "includes": [
+        "Camera snapshot image",
+        "Subject ID, name (for members)",
+        "Camera chain: enter, exit, from, next camera"
+      ]
+    },
+    "strangers": {
+      "title": "Strangers report",
+      "description": "List of strangers with confirmed face",
+      "includes": [
+        "Stranger face / body photo",
+        "Stranger ID, first seen time",
+        "Camera, confirmation status, notes"
+      ]
+    },
+    "unconfirmed": {
+      "title": "Unconfirmed identity report",
+      "description": "Body detected but face not yet identified",
+      "includes": [
+        "Camera snapshot image",
+        "Track ID, camera",
+        "Enter / exit time (or still on site)"
+      ]
+    }
+  }
 }
